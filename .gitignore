@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+*.tsbuildinfo
+
+.idea/
+.vscode/
+.DS_Store
+
+# Local secrets — never commit; real secrets live in Secrets Manager (TAD 2.11)
+.env
+.env.*
+!.env.example

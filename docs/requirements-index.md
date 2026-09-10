@@ -1,0 +1,265 @@
+# Requirements Index
+
+Every requirement in MEDRO-CRM-FRD-001 v1.0, with build status.
+
+**This file is the coverage record.** A PR that implements a requirement flips its row in the same commit, and the PR description links each acceptance criterion to the test that proves it. Status must never be advanced ahead of the tests.
+
+| Status | Meaning |
+|---|---|
+| `TODO` | Not started |
+| `WIP` | In progress on a branch |
+| `DONE` | Implemented, every acceptance criterion covered by a passing test |
+| `N/A` | Deliberately out of scope — the row says why |
+
+Priority is the FRD's: **P0** must have for launch · **P1** fast follow within a quarter · **P2** future, design for it now.
+
+Phase mapping (FRD Section 9): Phase 1 = Foundation/MVP · Phase 2 = Productivity · Phase 3 = Scale & Productise.
+
+---
+
+## FR-01 Authentication and Access Control
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-01.1 | Email + password login, strong policy (12 chars, breach-list check), lockout after 5 failed attempts | P0 | TODO |
+| FR-01.2 | Google Workspace and Microsoft 365 SSO (OIDC) | P0 | TODO |
+| FR-01.3 | Mandatory TOTP 2FA for Super Admin and Manager; optional for others | P0 | TODO |
+| FR-01.4 | RBAC per FRD Section 3, with field-level and record-level restrictions | P0 | TODO |
+| FR-01.5 | Session management: 8 h idle, 24 h absolute, device list with remote logout | P0 | TODO |
+| FR-01.6 | User invitation, deactivation, ownership transfer on deactivation | P0 | TODO |
+| FR-01.7 | API keys / personal access tokens with scopes and expiry | P1 | TODO |
+| FR-01.8 | SCIM provisioning and SAML | P2 | TODO |
+
+## FR-02 Lead Capture and Management
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-02.1 | Manual lead creation with mandatory fields (name/company, one contact channel, source, business line) | P0 | TODO |
+| FR-02.2 | Automatic capture: web forms, MedroWorks trial events, sales@ email, Apollo push, CSV, public API — within 60 s | P0 | TODO |
+| FR-02.3 | Two-level lead source taxonomy (Source → Sub-source) with UTM capture | P0 | TODO |
+| FR-02.4 | Duplicate detection: email exact, phone E.164, company domain, fuzzy name+company | P0 | TODO |
+| FR-02.5 | Merge leads/contacts with field-by-field survivorship and full history retention | P0 | TODO |
+| FR-02.6 | Lead status lifecycle with blocked illegal transitions, Unqualified reason, Nurture revisit date | P0 | TODO |
+| FR-02.7 | Assignment rules: round-robin per line/territory, load caps, ownership by source, manager override | P0 | TODO |
+| FR-02.8 | SLA timers per source with business hours per territory and manager escalation on breach | P0 | TODO |
+| FR-02.9 | Rule-based lead scoring (ICP fit + engagement), admin-editable, score history | P0 | TODO |
+| FR-02.10 | Enrichment on create from Apollo.io; enriched fields flagged, never overwrite manual edits | P1 | TODO |
+| FR-02.11 | Lead views (My/Team/Unassigned/SLA at risk/Hot/by source) + saved custom views | P0 | TODO |
+| FR-02.12 | Qualification panel: BANT, ICP checklist, pain points, current tool, tech stack, competitor | P0 | TODO |
+| FR-02.13 | Convert lead to Contact + Account + Opportunity, optionally onto an existing account | P0 | TODO |
+| FR-02.14 | Bulk actions (assign, status, sequence, tag, delete, export) — async with progress | P0 | TODO |
+| FR-02.15 | Tags and dynamic segments for campaigns and reporting | P1 | TODO |
+| FR-02.16 | Web form builder with embeddable forms, spam protection, per-form routing | P1 | TODO |
+
+## FR-03 Contacts and Accounts
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-03.1 | Account record with hierarchy, domains, type, territory, health | P0 | TODO |
+| FR-03.2 | Contact record with buying role, multiple emails/phones, consent flags | P0 | TODO |
+| FR-03.3 | Account 360 view — contacts, opportunities, timeline, emails, quotes, subscriptions, documents | P0 | TODO |
+| FR-03.4 | Account ownership, team access and territory (India / UAE / US / Other) | P0 | TODO |
+| FR-03.5 | MedroWorks subscription panel; MRR computation; renewal pipeline 90 days prior | P0 | TODO |
+| FR-03.6 | Engagement/project panel for services accounts, case-study consent | P1 | TODO |
+| FR-03.7 | Consent and communication preferences with DPDP/GDPR basis and unsubscribe handling | P0 | TODO |
+| FR-03.8 | Relationship map — contact-to-contact reporting lines and influence | P2 | TODO |
+
+## FR-04 Pipelines and Opportunities
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-04.1 | Multiple pipelines with configurable stages, order, probability, required fields, exit checklists | P0 | TODO |
+| FR-04.2 | Opportunity record with multi-currency, INR base conversion, forecast category | P0 | TODO |
+| FR-04.3 | Kanban board and list view with drag-and-drop, inline edit, filters | P0 | TODO |
+| FR-04.4 | Deal ageing and stagnation flags against stage benchmarks | P0 | TODO |
+| FR-04.5 | Closed Lost requires reason + competitor; Closed Won requires signed doc or PO number | P0 | TODO |
+| FR-04.6 | Weighted pipeline and forecast views; commit vs upside; quota tracking | P0 | TODO |
+| FR-04.7 | Deal splits and team selling credit | P1 | TODO |
+| FR-04.8 | Line items from price book; amount derives from line items when present | P0 | TODO |
+| FR-04.9 | Closed Won handoff summary + onboarding task template | P0 | TODO |
+| FR-04.10 | GeM tender tracking (tender ID, bid due, EMD, L1 risk, outcome) | P1 | TODO |
+| FR-04.11 | Deal risk score and AI-suggested next action | P1 | TODO |
+
+## FR-05 Activities, Tasks and Calendar
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-05.1 | Unified activity timeline across lead, contact, account and opportunity | P0 | TODO |
+| FR-05.2 | Log call with outcome, duration, notes and follow-up task in one form | P0 | TODO |
+| FR-05.3 | Notes with @mentions, rich text, pinning and attachments | P0 | TODO |
+| FR-05.4 | Tasks with type, due date-time, priority, assignee, reminders, recurrence | P0 | TODO |
+| FR-05.5 | Task templates and playbooks with relative due dates | P0 | TODO |
+| FR-05.6 | Two-way calendar sync (Google, Microsoft 365) with attendee matching | P0 | TODO |
+| FR-05.7 | Booking links per rep and round-robin team, with buffers and timezone handling | P1 | TODO |
+| FR-05.8 | Meeting notes with AI summary and action-item extraction | P1 | TODO |
+
+## FR-06 Communication Hub
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-06.1 | Two-way email sync per user with auto-association and private-domain exclusion | P0 | TODO |
+| FR-06.2 | Send from CRM via the user's own mailbox — templates, merge fields, scheduling, threads | P0 | TODO |
+| FR-06.3 | Email open and link-click tracking, opt-in per user, respects recipient consent | P0 | TODO |
+| FR-06.4 | Sequences: multi-step multi-channel cadences with delays, A/B subjects, auto-exit | P0 | TODO |
+| FR-06.5 | Sending safeguards: daily limits, warm-up, bounce handling, suppression, unsubscribe footer | P0 | TODO |
+| FR-06.6 | WhatsApp Business Cloud API — templates, 24 h session replies, inbound routing, opt-in | P0 | TODO |
+| FR-06.7 | Click-to-call with recording, auto-logging and voicemail drop | P1 | TODO |
+| FR-06.8 | Template library with categories, tokens, manager-approved templates | P0 | TODO |
+| FR-06.9 | Shared inbox for sales@ / hello@ with assignment and internal comments | P1 | TODO |
+| FR-06.10 | LinkedIn touch logging (manual; browser extension P2) | P1 | TODO |
+
+## FR-07 Products, Price Book, Quotes and Proposals
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-07.1 | Price book: services rate cards/packages/retainers + MedroWorks per-employee plans with tiers | P0 | TODO |
+| FR-07.2 | Multi-currency price books (INR, AED, USD) and tax handling (GST, VAT, none) | P0 | TODO |
+| FR-07.3 | Quote builder with discounts, validity, milestones, T&Cs, branded PDF, versioning | P0 | TODO |
+| FR-07.4 | Approval rules (discount > 15% or value > ₹10 lakh, configurable) before send | P0 | TODO |
+| FR-07.5 | Proposal/SOW generation from templates with merge fields; DOCX/PDF export | P1 | TODO |
+| FR-07.6 | E-signature hand-off and signed-document capture on the deal | P1 | TODO |
+| FR-07.7 | Hosted quote acceptance page with public token | P2 | TODO |
+
+## FR-08 Automation and Workflow Engine
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-08.1 | No-code workflow builder: trigger → conditions (AND/OR) → ordered actions | P0 | TODO |
+| FR-08.2 | Assignment and SLA rules as first-class configuration, ordered, with a simulator | P0 | TODO |
+| FR-08.3 | Time-based automations; scheduler at least every 5 min; catch-up without duplication | P0 | TODO |
+| FR-08.4 | Guardrails: loop detection, per-workflow rate limits, dry-run, versioning and rollback | P0 | TODO |
+| FR-08.5 | Outbound and inbound webhooks with HMAC signing and exponential retry to 24 h | P0 | TODO |
+| FR-08.6 | Generic approval workflows for quotes, discounts and large deal closure | P1 | TODO |
+
+## FR-09 Reporting, Dashboards and Forecasting
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-09.1 | Role-based default dashboards (Founder, Rep, CSM, Marketing) under 3 s | P0 | TODO |
+| FR-09.2 | Standard report suite with date/owner/pipeline/territory/source filters and CSV/XLSX export | P0 | TODO |
+| FR-09.3 | Custom report builder with save, share and scheduled email delivery | P1 | TODO |
+| FR-09.4 | Weekly automatic forecast snapshots for accuracy tracking | P0 | TODO |
+| FR-09.5 | Targets/quotas per rep, team and period with attainment tracking | P0 | TODO |
+| FR-09.6 | Data warehouse export / BI connector | P2 | TODO |
+
+## FR-10 Integrations
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-10.1 | Integration admin console: connect/disconnect, health, last sync, error queue with retry, credential rotation | P0 | TODO |
+| FR-10.2 | Idempotency on all inbound events using external IDs | P0 | TODO |
+
+Per-system delivery (FRD FR-10 table):
+
+| System | Direction | Priority | Status |
+|---|---|---|---|
+| Apollo.io | Inbound | P0 | TODO |
+| Website forms | Inbound | P0 | TODO |
+| MedroWorks product events | Inbound | P0 | TODO |
+| Gmail / Microsoft 365 | Two-way | P0 | TODO |
+| WhatsApp Business Cloud API | Two-way | P0 | TODO |
+| Slack | Outbound | P0 | TODO |
+| Public REST API + webhooks | Both | P0 | TODO |
+| LinkedIn | Manual / extension | P1 | TODO |
+| Upwork | Inbound (semi-manual) | P1 | TODO |
+| GeM | Manual + tracker | P1 | TODO |
+| Clutch / directories | Inbound | P1 | TODO |
+| Telephony (Exotel / Twilio) | Two-way | P1 | TODO |
+| E-signature provider | Two-way | P1 | TODO |
+| Accounting (Zoho Books / Tally) | Outbound | P2 | TODO |
+
+## FR-11 AI Assist
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-11.1 | AI lead scoring blended with the rule-based score, with top-factor explanation | P1 | TODO |
+| FR-11.2 | Email and WhatsApp draft generation from record context; never auto-sends | P1 | TODO |
+| FR-11.3 | Record summarisation on account and deal, refreshed on new activity | P1 | TODO |
+| FR-11.4 | Call/meeting transcription and summarisation with action items | P1 | TODO |
+| FR-11.5 | Deal risk and next-best-action suggestions | P1 | TODO |
+| FR-11.6 | Natural-language search and reports | P2 | TODO |
+| FR-11.7 | AI governance: provider allow-list, prompt/output logging, PII masking, per-feature toggle | P0 (when any AI feature ships) | TODO |
+
+## FR-12 Search, Import/Export and Data Management
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-12.1 | Global search across all objects with typeahead and filters, under 500 ms at 1M records | P0 | TODO |
+| FR-12.2 | CSV/XLSX import wizard with mapping, validation preview, dedupe strategy and batch rollback | P0 | TODO |
+| FR-12.3 | Export with permission checks, exporting-user watermark and audit entry | P0 | TODO |
+| FR-12.4 | Custom fields per object with layout editor and per-role visibility, no deployment | P0 | TODO |
+| FR-12.5 | Retention and deletion: 30-day recycle bin, admin hard delete, right-to-erasure workflow | P0 | TODO |
+| FR-12.6 | Attachments with versioning, virus scan and configurable size limit | P0 | TODO |
+
+## FR-13 Notifications
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-13.1 | In-app centre, email digests, browser push and Slack, with per-user per-event preferences | P0 | TODO |
+| FR-13.2 | Event catalogue deliverable through all four channels | P0 | TODO |
+| FR-13.3 | Quiet hours per user timezone, critical alerts allowed through | P1 | TODO |
+
+## FR-14 Audit and Compliance
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-14.1 | Immutable audit log with before/after, user, IP, timestamp; 3-year retention; searchable | P0 | TODO |
+| FR-14.2 | Field history on key fields visible on the record | P0 | TODO |
+| FR-14.3 | Consent records and lawful-basis tracking (DPDP, GDPR, UAE PDPL) | P0 | TODO |
+
+## FR-15 Mobile and Accessibility
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-15.1 | Responsive web + installable PWA with offline read and queued activity logging | P0 | TODO |
+| FR-15.2 | Mobile quick actions including business-card scan (OCR → lead) | P1 | TODO |
+| FR-15.3 | WCAG 2.1 AA on core flows, keyboard navigation, localisation-ready UI | P1 | TODO |
+
+## FR-16 Administration
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-16.1 | Admin console covering users, roles, fields, pipelines, rules, workflows, integrations, branding, audit | P0 | TODO |
+| FR-16.2 | Sandbox environment with data masking | P1 | TODO |
+| FR-16.3 | Feature flags per role/user for staged rollouts | P1 | TODO |
+
+---
+
+## Non-Functional Requirements
+
+NFRs are verified by tests, load runs and infrastructure review rather than by a feature PR — but they still get a row, and the PR that establishes the evidence flips it.
+
+| ID | Category | Requirement | Status |
+|---|---|---|---|
+| NFR-01 | Performance | P95 page ≤ 2 s, P95 API ≤ 300 ms at 1M leads / 200k accounts / 10M activities; search ≤ 500 ms | TODO |
+| NFR-02 | Scalability | Horizontal scaling of API and worker tiers; jobs isolated from web traffic; 100 → 1,000 users | TODO |
+| NFR-03 | Availability | 99.9% monthly; sync degrades gracefully with queued retry; integration status page | TODO |
+| NFR-04 | Security | OWASP ASVS L2, TLS 1.2+, AES-256 at rest, managed vault, rate limiting, CI dependency scanning, annual pentest | TODO |
+| NFR-05 | Data residency | Primary data in AWS ap-south-1; regional data-plane option reserved | TODO |
+| NFR-06 | Privacy | DPDP 2023, GDPR, UAE PDPL; consent, purpose limitation, erasure, access requests | TODO |
+| NFR-07 | Backup & DR | Daily backups + 35-day PITR; RPO ≤ 15 min, RTO ≤ 4 h; quarterly restore drills | TODO |
+| NFR-08 | Observability | Structured logs, metrics, traces; alerts on error rate, queue lag, sync failures, scheduler health | TODO |
+| NFR-09 | Auditability | All mutations and access-relevant events audited; append-only storage | TODO |
+| NFR-10 | Usability | Core actions ≤ 3 clicks; keyboard shortcuts; design system shared with MedroWorks | TODO |
+| NFR-11 | Maintainability | Enforced module boundaries; ≥ 80% unit coverage on domain logic; API-first | TODO |
+| NFR-12 | Compatibility | Latest two versions of Chrome, Edge, Safari, Firefox; iOS 16+ / Android 11+ | TODO |
+| NFR-13 | Localisation | UTC storage with user-timezone display; per-locale formats; RTL-ready | TODO |
+| NFR-14 | Extensibility | Custom fields, workflows and webhooks without code changes; plugin points for new channels | TODO |
+
+---
+
+## Open questions blocking work (FRD Section 11)
+
+These gate the requirements next to them. Chase the owner before starting that work.
+
+| # | Question | Owner | Blocks |
+|---|---|---|---|
+| Q1 | Google Workspace, Microsoft 365, or both at launch? | Shami | FR-06.1, FR-05.6 (Phase 1) |
+| Q3 | UAE prospect data in India for v1, or a UAE data plane from day one? | Shami + Hamy | NFR-05, infra shape |
+| Q5 | Which MedroWorks product events can be emitted in Phase 1? | Hamy | FR-02.2, FR-02.9, FR-03.5 |
+| Q2 | Telephony provider; call recording rules in UAE | Sales + Legal | FR-06.7 (Phase 2) |
+| Q4 | Quote approval thresholds — confirm numbers | Shami | FR-07.4 defaults |
+| Q6 | E-signature provider and budget | Shami | FR-07.6 |
+| Q7 | Is US a separate territory with its own SLA/business hours? | Shami | FR-02.8, FR-03.4 |
+| Q8 | Partner-track deals: distinct pipeline or deal-type flag? | Shami | FR-04.1 defaults |
+| Q9 | Quota structure per rep (revenue vs meetings for SDRs) | Shami | FR-09.5 |

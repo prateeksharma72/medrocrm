@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Only the build pins rootDir. The typecheck config also covers test/,
+    // which lives outside src by design.
+    "rootDir": "src"
+  },
+  "exclude": ["test", "**/*.test.ts"]
+}

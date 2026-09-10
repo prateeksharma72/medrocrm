@@ -1,0 +1,18 @@
+{
+  "name": "@medro/web",
+  "private": true,
+  "type": "module",
+  "description": "React SPA + PWA (FR-15.1). Empty scaffold; screens land per TAD 4.4.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@medro/api-client": "workspace:*",
+    "@medro/design-system": "workspace:*",
+    "@medro/shared": "workspace:*"
+  }
+}

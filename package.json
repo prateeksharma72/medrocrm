@@ -1,0 +1,19 @@
+{
+  "name": "medro-crm",
+  "private": true,
+  "packageManager": "pnpm@10.15.0",
+  "engines": { "node": ">=22" },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild", "msgpackr-extract"]
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @medro/server --filter @medro/web dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:generate": "pnpm --filter @medro/server db:generate",
+    "db:migrate": "pnpm --filter @medro/server db:migrate",
+    "api:generate": "pnpm --filter @medro/api-client generate"
+  }
+}

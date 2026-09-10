@@ -1,0 +1,13 @@
+{
+  "name": "@medro/design-system",
+  "private": true,
+  "type": "module",
+  "description": "Tokens + components shared with MedroWorks (ADR-08, NFR-10). The only place colours and spacing are defined.",
+  "main": "./src/index.ts",
+  "scripts": {
+    "build:tokens": "style-dictionary build",
+    "storybook": "storybook dev -p 6006",
+    "lint": "eslint src",
+    "test": "vitest run"
+  }
+}
