@@ -143,6 +143,8 @@ drizzle-kit emits a first draft; partitioning, RLS policies, partial and GIN ind
 
 `audit_event` has no UPDATE or DELETE grant for `crm_app`. Do not grant one.
 
+`crm_relay` carries `BYPASSRLS` and may only ever hold grants on `outbox`. Widening it to any other table turns a bounded exception into a tenancy bypass — give the work to `crm_app` instead.
+
 ## Frontend rules
 
 - `packages/design-system` is the only place colours and spacing are defined. A raw hex or px value in feature code is a lint error.
@@ -183,6 +185,8 @@ pnpm install
 pnpm db:migrate
 pnpm dev                  # API on :8080, SPA on :5173
 ```
+
+If `pnpm db:migrate` reports `password authentication failed for user "crm_migrate"`, a natively installed PostgreSQL has taken port 5432 and the connection is reaching it rather than the container. Set `MEDRO_PG_PORT` / `MEDRO_REDIS_PORT` and update the URLs in `.env` — see `infra/README.md`. The credentials are not the problem.
 
 ### Tests
 
