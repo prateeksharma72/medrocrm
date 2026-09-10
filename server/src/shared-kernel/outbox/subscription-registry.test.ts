@@ -40,7 +40,7 @@ describe('SubscriptionRegistry (ADR-03 fan-out)', () => {
   });
 
   it('derives the queue name in exactly one place', () => {
-    expect(queueNameFor(consumerGroup('automation'))).toBe('cg:automation');
+    expect(queueNameFor(consumerGroup('automation'))).toBe('cg-automation');
   });
 
   describe('the real routing table', () => {

@@ -96,12 +96,12 @@ service ──publish(tx, event)──► outbox row      (same commit as the st
                                     │
                     SubscriptionRegistry.subscribersOf(type)
                           ┌─────────┼─────────┐
-                      cg:lead   cg:automation  cg:audit      (one queue per group)
+                      cg-lead   cg-automation  cg-audit      (one queue per group)
                           │          │           │
                      EventConsumer — idempotent, tenant-scoped
 ```
 
-**Fan-out happens at relay time, not publish time.** RabbitMQ would have given us a fan-out exchange; BullMQ sends a job to exactly one queue, so the copying has to live somewhere. It lives in `SubscriptionRegistry` (`shared-kernel/outbox`), assembled in `bootstrap/subscriptions.ts`. The producer writes **one** row and never learns who listens — adding a subscriber is a line in the registry, not a change to the publisher. One queue per consumer group (`cg:<group>`), not per event type.
+**Fan-out happens at relay time, not publish time.** RabbitMQ would have given us a fan-out exchange; BullMQ sends a job to exactly one queue, so the copying has to live somewhere. It lives in `SubscriptionRegistry` (`shared-kernel/outbox`), assembled in `bootstrap/subscriptions.ts`. The producer writes **one** row and never learns who listens — adding a subscriber is a line in the registry, not a change to the publisher. One queue per consumer group (`cg-<group>`), not per event type.
 
 **Delivery is at-least-once. Effects are exactly-once.** This distinction is the thing to hold on to:
 

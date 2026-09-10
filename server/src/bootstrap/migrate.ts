@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Client } from 'pg';
 
 /**
@@ -39,8 +39,23 @@ interface MigrationFile {
   readonly checksum: string;
 }
 
-async function collect(): Promise<MigrationFile[]> {
-  const entries = await readdir(MIGRATIONS_DIR, {
+/**
+ * Where migrations live and where their history is recorded.
+ *
+ * Both are overridable for one reason only: the suite that proves a shipped
+ * migration cannot be edited needs its own directory and its own history table,
+ * so it can genuinely rewrite a file on disk rather than assert against a
+ * simulation of one. Nothing in the application passes these.
+ */
+export interface MigrateOptions {
+  readonly dir?: string;
+  readonly historyTable?: string;
+}
+
+const DEFAULT_HISTORY_TABLE = 'schema_migration';
+
+async function collect(dir: string): Promise<MigrationFile[]> {
+  const entries = await readdir(dir, {
     withFileTypes: true,
     recursive: true,
   });
@@ -68,14 +83,25 @@ async function collect(): Promise<MigrationFile[]> {
   return migrations.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export async function migrate(connectionString: string): Promise<string[]> {
+export async function migrate(
+  connectionString: string,
+  options: MigrateOptions = {},
+): Promise<string[]> {
+  const dir = options.dir ?? MIGRATIONS_DIR;
+  // An identifier, not a value — it cannot be parameterised, so it is
+  // restricted to a safe shape rather than trusted.
+  const historyTable = options.historyTable ?? DEFAULT_HISTORY_TABLE;
+  if (!/^[a-z_][a-z0-9_]*$/.test(historyTable)) {
+    throw new Error(`Invalid history table name "${historyTable}".`);
+  }
+
   const client = new Client({ connectionString, statement_timeout: 0 });
   await client.connect();
   const applied: string[] = [];
 
   try {
     await client.query(
-      `CREATE TABLE IF NOT EXISTS schema_migration (
+      `CREATE TABLE IF NOT EXISTS ${historyTable} (
          name        text PRIMARY KEY,
          checksum    text NOT NULL,
          applied_at  timestamptz NOT NULL DEFAULT now(),
@@ -87,11 +113,11 @@ export async function migrate(connectionString: string): Promise<string[]> {
 
     try {
       const { rows } = await client.query<{ name: string; checksum: string }>(
-        'SELECT name, checksum FROM schema_migration',
+        `SELECT name, checksum FROM ${historyTable}`,
       );
       const previous = new Map(rows.map((row) => [row.name, row.checksum]));
 
-      for (const migration of await collect()) {
+      for (const migration of await collect(dir)) {
         const seen = previous.get(migration.name);
 
         if (seen) {
@@ -113,7 +139,7 @@ export async function migrate(connectionString: string): Promise<string[]> {
         try {
           await client.query(migration.sql);
           await client.query(
-            `INSERT INTO schema_migration (name, checksum, duration_ms)
+            `INSERT INTO ${historyTable} (name, checksum, duration_ms)
              VALUES ($1, $2, $3)`,
             [migration.name, migration.checksum, Date.now() - startedAt],
           );
@@ -142,7 +168,13 @@ export async function migrate(connectionString: string): Promise<string[]> {
 }
 
 // Entry point when run as `pnpm db:migrate`.
-if (import.meta.url === `file://${process.argv[1]}`) {
+//
+// `pathToFileURL`, not string concatenation. On Windows argv[1] is
+// `C:\...\migrate.ts` while import.meta.url is `file:///C:/.../migrate.ts`, so
+// a hand-built `file://${argv[1]}` never matches and this block silently does
+// nothing — the command exits 0 having applied no migrations, which is the
+// worst possible way for a migration runner to fail.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const url = process.env.DATABASE_MIGRATE_URL ?? process.env.DATABASE_URL;
   if (!url) {
     console.error('DATABASE_MIGRATE_URL (or DATABASE_URL) is not set.');

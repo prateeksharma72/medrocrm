@@ -44,6 +44,8 @@ export default async function setup(project: TestProject): Promise<() => Promise
     project.provide('containersAvailable', false);
     project.provide('databaseUrl', '');
     project.provide('migrateUrl', '');
+    project.provide('superuserUrl', '');
+    project.provide('relayUrl', '');
     project.provide('redisUrl', '');
     return async () => undefined;
   }
@@ -69,6 +71,17 @@ export default async function setup(project: TestProject): Promise<() => Promise
   project.provide('containersAvailable', true);
   project.provide('databaseUrl', appUrl);
   project.provide('migrateUrl', migrateUrl);
+  // Seeding `tenant` needs a superuser, and that is not a workaround.
+  //
+  // `tenant` is FORCE ROW LEVEL SECURITY with a policy keyed on
+  // `app.tenant_id`, so outside a tenant scope the policy is unsatisfiable —
+  // by crm_app AND by crm_migrate, which owns the table. That is the point of
+  // FORCE: the owner is not exempt. Deliberately NOT granting crm_migrate
+  // BYPASSRLS keeps that property observable, and the tenancy suite asserts it
+  // directly. Only a superuser, which no application role is, can seed the
+  // root row.
+  project.provide('superuserUrl', superuserUrl);
+  project.provide('relayUrl', withCredentials(superuserUrl, 'crm_relay', 'crm_relay'));
   project.provide('redisUrl', redis.getConnectionUrl());
 
   return async () => {
@@ -87,8 +100,24 @@ async function bootstrapRoles(superuserUrl: string): Promise<void> {
   try {
     await client.query(`CREATE ROLE crm_migrate LOGIN PASSWORD 'crm_migrate'`);
     await client.query(`CREATE ROLE crm_app LOGIN PASSWORD 'crm_app'`);
+    // The relay's role. BYPASSRLS because draining the outbox is cross-tenant
+    // by nature; the migration then grants it `outbox` and nothing else, so the
+    // bypass reaches exactly one table (ADR-03).
+    await client.query(
+      `CREATE ROLE crm_relay LOGIN PASSWORD 'crm_relay' BYPASSRLS`,
+    );
+    await client.query('GRANT USAGE ON SCHEMA public TO crm_relay');
     await client.query('GRANT ALL ON SCHEMA public TO crm_migrate');
     await client.query('GRANT USAGE ON SCHEMA public TO crm_app');
+    // CREATE on the database, not just the schema: pg_trgm, citext and
+    // btree_gin are trusted extensions, so crm_migrate may install them without
+    // being a superuser — but only with this privilege. Same grant as
+    // infra/local/postgres-init, and the reason this suite catches its absence.
+    await client.query(
+      `DO $$ BEGIN
+         EXECUTE format('GRANT CREATE ON DATABASE %I TO crm_migrate', current_database());
+       END $$`,
+    );
     await client.query(
       `ALTER DEFAULT PRIVILEGES FOR ROLE crm_migrate IN SCHEMA public
          GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO crm_app`,
@@ -131,6 +160,8 @@ declare module 'vitest' {
     containersAvailable: boolean;
     databaseUrl: string;
     migrateUrl: string;
+    superuserUrl: string;
+    relayUrl: string;
     redisUrl: string;
   }
 }

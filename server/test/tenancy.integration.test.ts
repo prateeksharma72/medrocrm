@@ -31,7 +31,7 @@ describe.runIf(inject('containersAvailable'))('tenant isolation', () => {
 
     // Seed two tenants as the migrate role — the app role is RLS-bound and
     // could not create a tenant it cannot yet see.
-    const admin = new Client({ connectionString: inject('migrateUrl') });
+    const admin = new Client({ connectionString: inject('superuserUrl') });
     await admin.connect();
     await admin.query(
       `INSERT INTO tenant (id, name) VALUES ($1, 'Tenant A'), ($2, 'Tenant B')`,
@@ -103,6 +103,34 @@ describe.runIf(inject('containersAvailable'))('tenant isolation', () => {
       ),
     );
     expect(scan.rowCount).toBe(0);
+  });
+
+  it('ADR-05: FORCE RLS binds the table owner too, not just the app role', async () => {
+    // Without FORCE, a table's owner bypasses every policy. crm_migrate owns
+    // every table here — it ran the DDL — so if FORCE were missing, this
+    // connection would read both tenants' users and the policy would be
+    // decoration. Any future change that ran the app as the owner would then
+    // silently disable tenancy, and nothing would fail.
+    //
+    // crm_migrate is deliberately not granted BYPASSRLS, which is what makes
+    // this assertion meaningful.
+    const owner = new Client({ connectionString: inject('migrateUrl') });
+    await owner.connect();
+    try {
+      const asOwner = await owner.query('SELECT id FROM app_user');
+      // No app.tenant_id is set on this connection, so the policy matches
+      // nothing — for the owner exactly as for anyone else.
+      expect(asOwner.rowCount).toBe(0);
+
+      const forced = await owner.query<{ relrowsecurity: boolean; relforcerowsecurity: boolean }>(
+        `SELECT relrowsecurity, relforcerowsecurity
+           FROM pg_class WHERE relname = 'app_user'`,
+      );
+      expect(forced.rows[0]?.relrowsecurity).toBe(true);
+      expect(forced.rows[0]?.relforcerowsecurity).toBe(true);
+    } finally {
+      await owner.end();
+    }
   });
 
   it('RLS refuses a write that claims another tenant', async () => {

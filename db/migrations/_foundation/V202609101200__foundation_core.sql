@@ -222,11 +222,19 @@ CREATE INDEX idx_processed_event_purge ON processed_event (processed_at);
 -- provider retry cannot create a second lead (FR-10.2) and a failed payload is
 -- still on disk for the admin error queue to replay (FR-10.1).
 --
--- Partitioned monthly (TAD 3.6); the unique key that enforces idempotency must
--- therefore include the partition key.
+-- Not partitioned, despite TAD 3.6 listing it alongside activity and
+-- audit_event. Partitioning would force received_at into the unique key, and a
+-- unique key that includes a timestamp does not enforce idempotency: a provider
+-- replaying the same external_id a month later would land in a different
+-- partition and be accepted as new. FR-10.2 is the harder requirement and the
+-- exact-key constraint from Appendix A is what satisfies it.
+--
+-- Nothing is lost by dropping the partition: retention here is 30 days after
+-- completion (TAD 3.6), so the table never grows to the size that made
+-- partitioning worth it — it is a rolling window that a DELETE keeps small.
 -- ---------------------------------------------------------------------------
 CREATE TABLE integration_inbound_event (
-    id           uuid NOT NULL,
+    id           uuid PRIMARY KEY,
     tenant_id    uuid NOT NULL REFERENCES tenant (id),
     provider     text NOT NULL,
     external_id  text NOT NULL,
@@ -237,17 +245,13 @@ CREATE TABLE integration_inbound_event (
     last_error   text,
     received_at  timestamptz NOT NULL DEFAULT now(),
     processed_at timestamptz,
-    PRIMARY KEY (id, received_at),
+    -- FR-10.2, verbatim from Appendix A. This is the whole idempotency
+    -- guarantee: a replayed webhook is refused by the database, not by
+    -- application code that might forget to check.
+    CONSTRAINT uq_inbound_external UNIQUE (tenant_id, provider, external_id),
     CONSTRAINT chk_inbound_status
         CHECK (status IN ('pending', 'done', 'failed'))
-) PARTITION BY RANGE (received_at);
-
--- FR-10.2. Appendix A writes this as a table constraint; on a partitioned table
--- a unique index must contain the partition key, so received_at joins the key.
--- Idempotency is unaffected: a replay carries the same provider and external_id
--- and lands in the same partition.
-CREATE UNIQUE INDEX uq_inbound_external
-    ON integration_inbound_event (tenant_id, provider, external_id, received_at);
+);
 
 CREATE INDEX idx_inbound_pending
     ON integration_inbound_event (received_at)
@@ -286,25 +290,23 @@ CREATE INDEX idx_audit_actor
 -- current and next month here means a fresh database can accept writes
 -- immediately — an INSERT with no matching partition is an error, and that
 -- must not be how a new environment discovers the gap.
+--
+-- audit_event only. integration_inbound_event is a plain table (see above).
 -- ---------------------------------------------------------------------------
 DO $$
 DECLARE
     month_start date := date_trunc('month', now())::date;
-    target      text;
     next_month  date;
 BEGIN
-    FOREACH target IN ARRAY ARRAY['audit_event', 'integration_inbound_event'] LOOP
-        FOR i IN 0..1 LOOP
-            next_month := (month_start + (i || ' month')::interval)::date;
-            EXECUTE format(
-                'CREATE TABLE IF NOT EXISTS %I PARTITION OF %I
-                   FOR VALUES FROM (%L) TO (%L)',
-                target || '_' || to_char(next_month, 'YYYY_MM'),
-                target,
-                next_month,
-                (next_month + interval '1 month')::date
-            );
-        END LOOP;
+    FOR i IN 0..1 LOOP
+        next_month := (month_start + (i || ' month')::interval)::date;
+        EXECUTE format(
+            'CREATE TABLE IF NOT EXISTS %I PARTITION OF audit_event
+               FOR VALUES FROM (%L) TO (%L)',
+            'audit_event_' || to_char(next_month, 'YYYY_MM'),
+            next_month,
+            (next_month + interval '1 month')::date
+        );
     END LOOP;
 END
 $$;
@@ -316,6 +318,21 @@ $$;
 -- FORCE is what makes it real: without it, the table owner bypasses every
 -- policy, so a future change that runs the app as the owner would silently
 -- disable tenancy. With FORCE, even the owner is subject to the policy.
+--
+-- `nullif(..., '')` is load-bearing, not defensive noise.
+--
+-- `SET LOCAL` (set_config with is_local) reverts at the end of the transaction,
+-- but a custom GUC that has been set once continues to exist on that session
+-- with an EMPTY STRING value — not NULL. So on any pooled connection that has
+-- previously carried a tenant scope, a bare
+-- `current_setting('app.tenant_id', true)::uuid` raises
+-- `invalid input syntax for type uuid: ""` instead of evaluating to false.
+--
+-- That turns "this query has no tenant, deny it" into a hard error on a
+-- recycled connection, which is exactly what the relay hits — it queries
+-- cross-tenant, by design, on a pool the request path also uses. nullif maps
+-- the empty string back to NULL so the comparison is false and the row is
+-- simply invisible, which is what a policy is supposed to do.
 -- ---------------------------------------------------------------------------
 DO $$
 DECLARE
@@ -330,8 +347,8 @@ BEGIN
         EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
         EXECUTE format(
             'CREATE POLICY %I ON %I
-               USING (tenant_id = current_setting(''app.tenant_id'', true)::uuid)
-               WITH CHECK (tenant_id = current_setting(''app.tenant_id'', true)::uuid)',
+               USING (tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)
+               WITH CHECK (tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)',
             t || '_tenant_isolation', t
         );
     END LOOP;
@@ -339,10 +356,16 @@ END
 $$;
 
 -- `tenant` itself is keyed by id rather than tenant_id.
+--
+-- Note what this means for writes: outside a tenant scope the policy is
+-- unsatisfiable, so neither crm_app nor crm_migrate (which owns the table, and
+-- is subject to it because of FORCE) can insert the root row. Provisioning a
+-- tenant is a superuser operation in v1, which matches the FRD: v1 serves Medro
+-- only and there is no tenant-creation requirement to build (FRD 2.4).
 ALTER TABLE tenant ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tenant FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_self_isolation ON tenant
-    USING (id = current_setting('app.tenant_id', true)::uuid);
+    USING (id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 
 -- `permission` is a global catalogue of capability keys with no tenant column;
 -- it is readable by everyone and writable only by migrations.
@@ -361,3 +384,12 @@ TO crm_app;
 -- "audit entries cannot be edited or deleted via any API" criterion.
 GRANT SELECT, INSERT ON audit_event TO crm_app;
 REVOKE UPDATE, DELETE ON audit_event FROM crm_app;
+
+-- The relay role reaches exactly one table (ADR-03).
+--
+-- crm_relay carries BYPASSRLS because draining the outbox is inherently
+-- cross-tenant — the relay cannot know a row's tenant until it has read it.
+-- Its blast radius is bounded by privilege rather than by policy: SELECT and
+-- UPDATE on `outbox`, and nothing else in the schema. It cannot read a lead, a
+-- contact or an audit row.
+GRANT SELECT, UPDATE ON outbox TO crm_relay;

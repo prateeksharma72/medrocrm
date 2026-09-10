@@ -130,5 +130,12 @@ export class TenantDb {
   }
 }
 
-/** Convenience for `WHERE tenant_id = current_setting(...)` in raw SQL. */
-export const currentTenantSql = sql`current_setting('app.tenant_id')::uuid`;
+/**
+ * Convenience for `WHERE tenant_id = current_setting(...)` in raw SQL.
+ *
+ * `nullif(..., '')` for the same reason the RLS policies carry it: a custom GUC
+ * that has been SET LOCAL once reverts to the empty string, not NULL, so a bare
+ * cast raises `invalid input syntax for type uuid: ""` on a recycled pooled
+ * connection. This yields NULL instead, and the comparison is simply false.
+ */
+export const currentTenantSql = sql`nullif(current_setting('app.tenant_id', true), '')::uuid`;

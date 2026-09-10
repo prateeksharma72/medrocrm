@@ -39,8 +39,10 @@ describe.runIf(inject('containersAvailable'))(
   'outbox fan-out and idempotent consumption',
   () => {
   let pool: Pool;
+  let relayPool: Pool;
   let db: TenantDb;
   let redis: Redis;
+  let inspectRedis: Redis;
   let relay: OutboxRelay;
   const tenantId = newId();
 
@@ -60,8 +62,9 @@ describe.runIf(inject('containersAvailable'))(
     });
     db = new TenantDb(pool);
     redis = new Redis(inject('redisUrl'), { maxRetriesPerRequest: null });
+    inspectRedis = new Redis(inject('redisUrl'), { maxRetriesPerRequest: null });
 
-    const admin = new Client({ connectionString: inject('migrateUrl') });
+    const admin = new Client({ connectionString: inject('superuserUrl') });
     await admin.connect();
     await admin.query(`INSERT INTO tenant (id, name) VALUES ($1, 'Fanout Co')`, [
       tenantId,
@@ -83,12 +86,24 @@ describe.runIf(inject('containersAvailable'))(
     );
     await admin.end();
 
-    relay = new OutboxRelay(db, registry, redis);
+    // The relay gets its own pool on its own role. crm_app is RLS-bound and
+    // cannot see another tenant's outbox rows — correctly — so a relay built on
+    // it drains nothing at all. crm_relay carries BYPASSRLS and is granted
+    // `outbox` and nothing else (ADR-03). Wiring it any other way here would
+    // make this suite pass against a configuration that cannot work.
+    relayPool = createPool({
+      connectionString: inject('relayUrl'),
+      role: 'relay',
+      runtime: 'worker',
+    });
+    relay = new OutboxRelay(new TenantDb(relayPool), registry, redis);
   });
 
   afterAll(async () => {
     await relay.stop();
     await redis.quit();
+    await inspectRedis.quit();
+    await relayPool.end();
     await pool.end();
   });
 
@@ -106,13 +121,18 @@ describe.runIf(inject('containersAvailable'))(
 
     // Nothing is queued until the relay runs — the publish is only a row.
     const before = await queueDepth([leadGroup, auditGroup]);
-    expect(before).toEqual({ 'cg:lead': 0, 'cg:audit': 0 });
+    expect(before).toEqual({ 'cg-lead': 0, 'cg-audit': 0 });
 
     const relayed = await relay.drainOnce();
     expect(relayed).toBe(1);
+    // No enqueue failure. Worth asserting explicitly: a relay that cannot build
+    // a legal BullMQ job id parks every row as failed while still reporting a
+    // batch, and the queue path is dead without anything else looking wrong.
+    expect(relay.metrics.failures).toBe(0);
+    expect(relay.metrics.jobsEnqueued).toBe(2);
 
     const after = await queueDepth([leadGroup, auditGroup]);
-    expect(after).toEqual({ 'cg:lead': 1, 'cg:audit': 1 });
+    expect(after).toEqual({ 'cg-lead': 1, 'cg-audit': 1 });
 
     // The row is settled, so the next poll does not re-enqueue it.
     const row = await outboxRow(event.id);
@@ -268,17 +288,26 @@ describe.runIf(inject('containersAvailable'))(
     );
   }
 
+  /**
+   * Queue depths, read on a connection of this helper's own.
+   *
+   * Deliberately NOT the shared `redis` instance. Closing a BullMQ Queue closes
+   * the connection it was handed, even one it does not own — so inspecting a
+   * queue on the relay's connection would disconnect the relay, and its next
+   * enqueue would fail for reasons that have nothing to do with the behaviour
+   * under test. `inspectRedis` is opened once and closed in afterAll.
+   */
   async function queueDepth(
     groups: ReturnType<typeof consumerGroup>[],
   ): Promise<Record<string, number>> {
     const depths: Record<string, number> = {};
     for (const group of groups) {
-      const queue = new Queue(queueNameFor(group), { connection: redis });
+      const queue = new Queue(queueNameFor(group), { connection: inspectRedis });
       depths[queueNameFor(group)] = await queue.getWaitingCount();
-      await queue.close();
     }
     return depths;
   }
+
 
   async function outboxRow(
     id: string,

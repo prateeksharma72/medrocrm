@@ -156,7 +156,13 @@ export class OutboxRelay {
                 // The job id is what makes a relay retry harmless: re-adding
                 // the same (group, event) is a no-op in BullMQ rather than a
                 // second job. Belt to the consumer guard's braces.
-                jobId: `${group}:${envelope.id}`,
+                //
+                // Hyphen, not colon: BullMQ rejects a colon in a custom job id
+                // for the same reason it rejects one in a queue name — both go
+                // into Redis keys it builds with `:` as its own separator. The
+                // pair stays unique because an event id is a fixed-shape UUID,
+                // so no (group, id) combination can spell another one.
+                jobId: `${group}-${envelope.id}`,
               }),
             ),
           );

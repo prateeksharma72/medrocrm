@@ -7,6 +7,10 @@ import { Pool, type PoolConfig } from 'pg';
  *                 audit_event (FR-14.1). Subject to RLS.
  *   crm_migrate — owns DDL, used only by the pre-deploy migration step and
  *                 never by a request or a job.
+ *   crm_relay   — the outbox relay only. Carries BYPASSRLS because draining
+ *                 the outbox is cross-tenant by nature, and is granted
+ *                 privileges on `outbox` alone so that bypass reaches exactly
+ *                 one table (ADR-03).
  *
  * They are separate pools rather than one pool with SET ROLE because a pooled
  * connection that changed role and then failed to change back is a privilege
@@ -16,7 +20,7 @@ import { Pool, type PoolConfig } from 'pg';
  * finished in 15 s is a bug the user is waiting on, while a worker legitimately
  * runs a five-minute import chunk.
  */
-export type DbRole = 'app' | 'migrate';
+export type DbRole = 'app' | 'migrate' | 'relay';
 
 const WEB_STATEMENT_TIMEOUT_MS = 15_000;
 const WORKER_STATEMENT_TIMEOUT_MS = 5 * 60_000;
@@ -65,6 +69,7 @@ export function createPool(options: PoolOptions): Pool {
 export interface DatabaseUrls {
   readonly app: string;
   readonly migrate: string;
+  readonly relay: string;
 }
 
 export function readDatabaseUrls(env: NodeJS.ProcessEnv = process.env): DatabaseUrls {
@@ -73,7 +78,8 @@ export function readDatabaseUrls(env: NodeJS.ProcessEnv = process.env): Database
   return {
     app,
     // Falls back to the app URL only so a fresh clone can run; CI and every
-    // deployed environment set both, and the roles differ there.
+    // deployed environment sets all three, and the roles differ there.
     migrate: env.DATABASE_MIGRATE_URL ?? app,
+    relay: env.DATABASE_RELAY_URL ?? app,
   };
 }
