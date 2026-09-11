@@ -17,6 +17,7 @@
     "db:migrate": "tsx src/bootstrap/migrate.ts"
   },
   "dependencies": {
+    "@date-fns/tz": "^1.5.0",
     "@medro/shared": "workspace:*",
     "@nestjs/common": "^11.1.6",
     "@nestjs/core": "^11.1.6",
@@ -24,9 +25,12 @@
     "@nestjs/platform-express": "^11.1.6",
     "@node-rs/argon2": "^2.2.1",
     "bullmq": "^5.58.0",
+    "date-fns": "^4.4.0",
+    "date-fns-tz": "^3.2.0",
     "drizzle-orm": "^0.44.5",
     "ioredis": "^5.7.0",
     "jose": "^6.2.12",
+    "libphonenumber-js": "^1.13.13",
     "passport": "^0.7.0",
     "passport-custom": "^1.2.1",
     "passport-jwt": "^4.0.1",

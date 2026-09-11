@@ -7,7 +7,7 @@ end of every task, in the same commit as the work.
 for requirement status. This file covers the things that have no FR: the
 foundation, the decisions taken while building it, and what remains unproven.
 
-Last updated: 2026-09-11 — end of "MVP scope, identity and admin".
+Last updated: 2026-09-11 — end of "FR-02, lead capture and management".
 
 ---
 
@@ -16,19 +16,21 @@ Last updated: 2026-09-11 — end of "MVP scope, identity and admin".
 | Area | State |
 |---|---|
 | Monorepo scaffold | Done |
-| Shared kernel | Done — plus security principal, list query, custom fields, audit writer |
-| Migrations 0001–0005 | Done, apply cleanly to an empty database |
-| Nest bootstrap (web + worker) | Done, both roles boot |
+| Shared kernel | Done — security principal, list query, custom fields, audit writer, business hours |
+| Migrations 0001–0009 | Done, apply cleanly to an empty database |
+| Nest bootstrap (web + worker) | Done, both roles boot; 61 routes mapped |
 | Module boundary enforcement | Done, failure demonstrated |
 | MVP scope | Recorded in CLAUDE.md as law; cut FRs marked `DEFERRED` |
 | `identity` (FR-01.1/.4/.5/.6) | Done |
 | `admin` (FR-12.4, FR-16.1 subset) | Done |
-| `pipeline` (FR-04.1 configuration) | Done; opportunities not started |
+| `lead` (FR-02) | Done for the MVP subset — see the index for the four `WIP` rows |
+| `account` / `contact` (FR-03.1/.2) | Thin — only what conversion writes |
+| `pipeline` (FR-04.1, FR-04.2 subset) | Configuration done; `opportunity` is the conversion subset |
 | Other feature modules | Not started |
 | Web SPA | Empty scaffold |
 
-**Tests: 72 unit + 113 integration, all passing.** SSO (FR-01.2) and TOTP
-(FR-01.3) are deliberately not built for the MVP and remain `TODO`.
+**Tests: 119 unit + 216 integration, all passing.** The 50k-lead performance
+test is part of the integration run, not a separate benchmark.
 
 ---
 
@@ -36,280 +38,281 @@ Last updated: 2026-09-11 — end of "MVP scope, identity and admin".
 
 ### Shared kernel — `server/src/shared-kernel/`
 
-Existing: tenant context, tenant-scoped database, pools, outbox
-(publish/relay/consumer/registry), UUIDv7, money, RFC 9457 problem details.
+Tenant context and tenant-scoped database, pools, outbox
+(publish/relay/consumer/registry), UUIDv7, money, RFC 9457 problem details,
+security principal and scope algebra, the list-query contract (keyset paging +
+the TAD 2.9 filter DSL + `cf.<key>`), the custom-field engine, the audit writer,
+`di/tokens.ts`, and — added this task — **`time/business-hours.ts`**:
+`addBusinessMinutes`, `businessMinutesBetween` and `isWithinBusinessHours` over
+a territory calendar, using `TZDate` so the arithmetic happens in the
+territory's zone and the stored value is still UTC (TAD 3.1 forbids doing this
+in SQL).
 
-Added this task:
+### `lead` — FR-02
 
-- **`security/principal.ts`** — the `SecurityPrincipal` and scope algebra.
-  `own < team < all`, with duplicate grants collapsing to the widest so the
-  result never depends on row order.
-- **`query/list-query.ts`** — the one list contract every module uses: keyset
-  pagination, the TAD 2.9 filter DSL, `cf.<key>` custom fields, and an
-  allow-list so an unknown field is a 400 rather than a silently wider result.
-- **`custom-fields/engine.ts`** — compiles `custom_field_definition` rows into a
-  Zod schema at runtime. `.strict()`, so an unknown key is rejected rather than
-  written into JSONB where nothing would ever read it.
-- **`audit/audit.writer.ts`** — append-only audit writes that take the caller's
-  transaction, plus a diff writer that records only what changed.
-- **`tenant/tenant-context.interceptor.ts`** — opens the tenant scope after the
-  auth guard has run.
-- **`di/tokens.ts`** — `REDIS` and `RELAY_DB`, in the kernel because a feature
-  module may not import the composition root.
+Ten services behind one public `index.ts`:
 
-### `identity` — FR-01
+- **`LeadService`** — creation with the FR-02.1 mandatory rules returned as
+  field-level errors, the status machine, qualification, manager reassignment,
+  soft delete, tags.
+- **`DedupeService`** — one UNION query running four strategies: exact email,
+  E.164 phone (libphonenumber-js), company domain (free-email domains excluded),
+  and `pg_trgm` similarity on name+company at ≥ 0.6. Email and phone block;
+  domain and fuzzy only warn. "Create anyway" is manager-only.
+- **`MergeService`** — field-by-field survivorship over an allow-list; emails,
+  phones, tags and engagement rows re-parented by UPDATE rather than copied; the
+  losing id kept as a redirect (`merged_into_id`); both ids audited. Activities
+  and tasks re-parent the same way once FR-05 creates those tables.
+- **`AssignmentService`** — ordered rules, Redis `INCR` round-robin, open-lead
+  caps applied *before* the counter walks the pool, source→owner, manager
+  override; every decision audited with the `rule_id` that made it. A
+  simulator endpoint answers "who would get this?" without writing.
+- **`SlaService`** — per-source policy, territory business hours with holidays,
+  delayed jobs at 50 % and 100 % of the budget, cleared by the owner's first
+  logged activity, `SlaBreached` published on expiry.
+- **`ScoringService`** — the Appendix B rule table, an allow-listed JSON
+  condition interpreter (ADR-07: no `eval`), ICP and engagement buckets capped
+  at 50 each, a breakdown and a history row per recomputation.
+- **`ConversionService`** — one transaction creating contact + account +
+  opportunity through `account` and `pipeline`'s **public** services, with the
+  BANT snapshot copied onto the deal and the FX rate snapshotted.
+- **`LeadListService`** — the six built-in views plus saved views, `$me` and
+  `$myTeam` placeholders, the record ACL composed into the same predicate.
+- **`BulkService`** — assign/status/tag/delete as BullMQ jobs with `bulk_job`
+  as the durable progress record and a partial-failure summary.
+- **`InboundService`** — the public webhook, per-form API key and honeypot, the
+  raw payload landed in `integration_inbound_event` and **committed before**
+  processing, so a failure is visible and retryable rather than rolled back.
 
-Argon2id passwords with a mockable breach checker; Redis-backed lockout;
-JWT access tokens plus rotating refresh tokens with reuse detection; the
-server-side session registry (8 h idle / 24 h absolute, device list, remote
-logout); `AccessService` composing the three TAD 2.5 checks; user invitation and
-deactivation with mandatory ownership transfer.
+Routes (27 of the 61 the app maps): `/leads`, `/leads/:id`,
+`/leads/:id/{status,qualification,reassign,merge,convert,score-history}`,
+`/leads/:id/tags/:tagId`, `/leads/tags`, `/leads/bulk`, `/leads/bulk/:jobId`,
+`/leads/views`, `/leads/views/:key`, `/inbound/leads`, `/inbound/failures`,
+`/inbound/failures/:id/retry`, `/inbound/forms`, and under `/admin/lead`:
+`sources`, `scoring-rules`, `scoring-rules/preview`, `assignment-rules`,
+`assignment-rules/simulate`. SLA policies have no admin route yet — they are
+seeded and read, not edited.
 
-Routes: `/auth/{login,refresh,accept-invite,logout,sessions}`,
-`/auth/sessions/:id` (DELETE), `/users`, `/users/:id`, `/users/:id/deactivate`,
-`/roles`, `/teams`, `/territories`, `/me`.
+### `account`, `contact`, `opportunity` — deliberately thin
 
-### `admin` — FR-12.4, FR-16.1 subset
-
-Custom field definitions across all nine types with runtime Zod validation;
-picklists seeded from FRD Appendix A; business hours and holidays per territory;
-currency rates with INR as base. Every write audited.
-
-### `pipeline` — FR-04.1 (configuration only)
-
-Pipeline and stage definitions with `required_fields`, `checklist`,
-`probability` and `stagnation_days`, seeded with the three FRD pipelines.
-`opportunity` is deliberately absent until FR-04.2.
+FR-02.13 has to write somewhere. These tables exist with the columns conversion
+needs and nothing more; FR-03 and FR-04 extend them rather than rewrite them.
 
 ### Database
 
-Five migrations: foundation, identity auth, admin configuration, pipeline
-configuration, and the reference-data seed (tenant, capability matrix,
-territories, business hours, picklists, FX rates, pipelines and stages).
+Nine migrations. This task added `lead_core` (the FR-02 tables, and the drop of
+`stub_lead`), `account_core`, `pipeline_opportunity` and `lead_seed`.
 
 ---
 
-## The role → capability seed (FRD 3.3)
+## The seeded rules
 
-Scope is how wide the capability is held, never a separate permission and never
-a bypass. A Manager's "sees everything" is `all` on the same `lead.read` a Rep
-holds at `team`.
+### Assignment (FR-02.7) — first match wins, in `position` order
 
-| Role | Scope | Capabilities |
-|---|---|---|
-| `super_admin` | all | every capability (25) |
-| `sales_manager` | all | lead.read/write/delete · deal.read/write/reassign · account.read/write · contact.read/write · activity.read/write · task.read/write · quote.read/write/approve · report.read · export.bulk · import.run · pipeline.configure · audit.read |
-| `sales_rep` | team | lead.read · deal.read · account.read · contact.read · activity.read · task.read · quote.read |
-| `sales_rep` | own | lead.write · deal.write · account.write · contact.write · activity.write · task.write · quote.write · report.read |
-| `customer_success` | all | account.read/write · contact.read/write · deal.read · activity.read · task.read · report.read |
-| `customer_success` | own | deal.write · activity.write · task.write |
-| `read_only` | all | every `*.read` plus audit.read |
+| Pos | Rule | Line | Territory | Source | Strategy | Cap |
+|---|---|---|---|---|---|---|
+| 1 | MedroWorks trial sign-ups to Customer Success | any | any | MedroWorks Trial | round_robin | — |
+| 2 | MedroWorks — India round robin | medroworks | India | any | round_robin | 50 |
+| 3 | MedroWorks — UAE round robin | medroworks | UAE | any | round_robin | 50 |
+| 4 | Services — India round robin | services | India | any | round_robin | 50 |
+| 5 | Services — UAE round robin | services | UAE | any | round_robin | 50 |
+| 99 | Everything else — round robin | any | any | any | round_robin | 100 |
 
-Two deliberate absences, both straight from FRD 3.3: `user.manage` and
-`integration.manage` belong to Super Admin alone — a Sales Manager has neither.
-Pre-sales and Marketing are not seeded at all, because a role that exists but
-has never had its matrix reviewed is worse than an absent one: it can be
-assigned.
+Rule 1 is the FRD's "ownership by source" case and sits above the territory
+rules because a trial sign-up is a different motion from an outbound lead.
+Position 99 exists so an unroutable lead still gets an owner: a lead nobody owns
+is a lead nobody touches, and the SLA clock runs either way.
 
-The Rep's read/write split is the shape worth remembering. `team` on read lets a
-rep cover for a colleague; `own` on write stops them editing that colleague's
-deal. Both run through one predicate at different widths.
+### Scoring (FR-02.9) — FRD Appendix B, each bucket capped at 50
+
+| Bucket | Key | Points | Condition |
+|---|---|---|---|
+| icp | employee_count_band | 20 | `cf.employee_count` between 50 and 500 |
+| icp | target_industry | 10 | `cf.industry` in IT services, manufacturing, BFSI, retail, healthcare |
+| icp | territory_in_ae | 10 | `territory_code` in IN, AE |
+| icp | decision_maker_contact | 10 | `authority` present |
+| engagement | email_reply | 15 | event `email_reply` |
+| engagement | meeting_booked | 20 | event `meeting_booked` |
+| engagement | trial_activated | 20 | event `trial_activated` |
+| engagement | email_open | 2 (cap 10) | event `email_open` |
+| engagement | pricing_page_visit | 5 | event `pricing_page_visit` |
+| engagement | unsubscribe | −50 | event `unsubscribe` |
+
+`unsubscribe` at −50 is the Appendix B value, and with the bucket floored at 0
+it zeroes engagement without touching the ICP half — a lead that opted out is
+cold, not disqualified as a company.
+
+### SLA (FR-02.8) and the source taxonomy (FR-02.3)
+
+| Pos | Policy | Source | First touch |
+|---|---|---|---|
+| 1 | MedroWorks trial sign-up | MedroWorks Trial | 60 business minutes |
+| 2 | Inbound website | Website | 120 |
+| 3 | Inbound email | sales@ email | 120 |
+| 4 | Inbound (any) | Inbound | 120 |
+
+Outbound, Partner, Marketplace, Referral and Event have no policy on purpose —
+FR-02.8 sets SLAs on *inbound* response, and an outbound lead is governed by the
+sequence cadence. There is a test that says so.
+
+| Source | Sub-sources |
+|---|---|
+| Inbound | Website, sales@ email |
+| Outbound | Apollo India, Apollo UAE, LinkedIn |
+| Partner | Databricks, SAP BTP, Snowflake |
+| Marketplace | Clutch, GeM, Upwork |
+| Product | MedroWorks Trial |
+| Referral, Event | — (admin-addable) |
 
 ---
 
 ## What is proven, and by which test
 
-72 unit tests and 113 integration tests, the latter against real PostgreSQL 16
+119 unit tests and 216 integration tests, the latter against real PostgreSQL 16
 and Redis 7 via Testcontainers.
 
-### Carried forward (23 tests)
+Carried forward: tenancy and RLS, outbox fan-out and exactly-once effects,
+inbound idempotency (FR-10.2), migration immutability, and the whole of FR-01
+and FR-12.4 from the previous two tasks.
 
-Tenancy and RLS, outbox fan-out and exactly-once effects, inbound idempotency
-(FR-10.2), migration immutability. Unchanged from the previous task.
+Added this task, one test per acceptance criterion, each named by its FR ID —
+`grep -rn "FR-02.7" server/test` finds them. Highlights rather than the full
+list:
 
-### FR-01.1 — login, password policy, lockout
-
-| Criterion | Test |
+| FR | What the tests pin down |
 |---|---|
-| Weak password rejected with an inline reason | *rejects a password under 12 characters with an inline reason* |
-| Breach-list check | *rejects a password on the breach list*, *decorating a breached password does not make it acceptable* |
-| The check is mockable | *the breach check is behind a mockable interface* |
-| 6th failed attempt locks for 15 min | *the 6th failed attempt locks the account for 15 minutes* |
-| A locked account stays locked | *a locked account refuses even the CORRECT password* |
-| Lockout appears in the audit log | *the lockout is written to the audit log* |
-| Success clears the counter | *a successful login clears the failure count* |
-| No account enumeration | *an unknown email fails exactly like a wrong password* |
+| FR-02.1 | Each mandatory rule refused separately, with the failing field named so a form can attach the error; an unparseable email is a *different* error from a missing one |
+| FR-02.3 | Two levels only, sub-sources point at a parent, `campaign` is one free-text field and not a UTM table |
+| FR-02.4 | All four strategies; a free-email domain never becomes a key; a different person at the same company is not a fuzzy match; Create-anyway is manager-only |
+| FR-02.5 | Survivorship takes only the chosen fields, children re-parent, the losing id redirects, both ids audited, a merged lead cannot merge again |
+| FR-02.6 | `New → Converted` blocked; Unqualified needs a reason *and the database agrees*; Nurture stores its revisit date |
+| FR-02.7 | 30 leads across 3 reps assign 10 each; a capped rep is skipped; first match wins; every assignment names its `rule_id` |
+| FR-02.8 | The deadline uses business hours, not wall clock; an owner touch clears the timers; a touched lead cannot then breach; outbound has no SLA |
+| FR-02.9 | Buckets cap independently; the email-open cap holds; an unknown operator scores zero rather than throwing |
+| FR-02.11 | All six built-in views; `$me` resolves to the caller; an invalid saved filter is refused at save time; a personal view is not visible to another user |
+| FR-02.12 | Qualified is blocked until all four BANT fields are set; the snapshot on the opportunity does not move when the lead is edited afterwards |
+| FR-02.13 | A second lead from the same domain attaches to the existing account; converting twice is refused; the amount converts to INR with the rate snapshotted |
+| FR-02.14 | Claiming a job twice returns null, so a retry is safe; partial failures are recorded per record |
+| FR-02.16 | A honeypot submission is accepted but never becomes a lead; per-form routing skips the assignment rules |
+| FR-01.4 | The IDOR tests now run against the **real** `lead` table — `stub_lead` is dropped |
 
-### FR-01.4 — RBAC, record ACL, field masks
+### NFR-01 — the My Leads list at 50k leads
 
-| Criterion | Test |
-|---|---|
-| **Rep calling for another team's record gets 403** | *IDOR — Rep A cannot READ Rep B's lead by id*, *…cannot UPDATE…* |
-| Team read is allowed, team write is not | *IDOR — Rep A CAN read a teammate's lead…*, *…cannot WRITE…* |
-| Manager reads any record | *IDOR — a Manager may read any record by id* |
-| **Hidden field absent from the payload, not nulled** | *a hidden field is ABSENT from the payload, not nulled* |
-| Hidden custom fields too | *the mask also strips hidden custom fields* |
-| Write to a hidden field rejected as unknown, not 403 | *writing a hidden field is refused as an unknown field* |
-| List ACL is a predicate | *a Rep list query returns their team and not other teams* |
-| Manager scope is width, not bypass | *the ACL is a predicate, so the other team never reaches the page* |
-| Seeded matrix matches FRD 3.3 | *the seeded Rep role holds lead.read at team…*, *a Rep does not hold user.manage, and a Manager does not either* |
+`lead-performance.integration.test.ts` seeds 50 000 leads and measures:
 
-The IDOR tests run against a stub `lead` table with the ownership columns a real
-lead will have. The thing under test is `AccessService`, which never sees the
-rest of a lead; when FR-02 lands, the predicate it produces is the one the real
-repository uses.
+```
+My Leads p95 34.7ms (median 30.2ms) over 20 samples at 50000 leads
+Hot p95 36.9ms at 50000 leads
+Page 1 27.0ms, page 20 36.0ms
+```
 
-### FR-01.5 — sessions
-
-| Criterion | Test |
-|---|---|
-| 8 h idle, 24 h absolute | *a session carries an 8 h idle and a 24 h absolute deadline* |
-| Idle slides, absolute does not | *refresh rotates the token and slides idle but not absolute* |
-| Refresh rotation and reuse detection | *a rotated-away refresh token stops working* |
-| Device list | *the device list shows active sessions and marks the current one* |
-| **Remote logout within 60 s** | *remote logout invalidates that session immediately* |
-| Revoked session cannot refresh | *a revoked session cannot be refreshed either* |
-| One user cannot revoke another's session | *one user cannot revoke another user session* |
-
-### FR-01.6 — invitation, deactivation, ownership transfer
-
-| Criterion | Test |
-|---|---|
-| Invited account has no password | *inviting a user creates an account with no password* |
-| Cannot log in until accepted | *an invited user cannot log in until the invitation is accepted* |
-| Acceptance activates | *accepting the invitation sets the password and activates the account* |
-| Single use | *an invitation is single-use* |
-| **Deactivation prompts for a target** | *deactivation requires a transfer target*, *the transfer target must be an active user* |
-| **All open records move** | *deactivation publishes UserDeactivated carrying the transfer target* |
-| **Cannot log in** | *a deactivated user cannot log in* |
-| Sessions die immediately | *deactivation revokes every live session immediately* |
-| **History remains attributed** | *history remains attributed — the user row survives* |
-| Audited with before/after | *FR-14.1: deactivation is audited with before and after* |
-| Credentials never audited | *FR-14.1: the audit log never records a password hash* |
-
-### FR-12.4 — custom fields
-
-16 unit tests on the engine plus 12 integration tests. The ones that matter
-most: *a new field is available to validation immediately, with no deployment*,
-*an undefined custom field is rejected rather than stored*, *a picklist field
-resolves its values from the picklist at read time*, and *adding a picklist
-value takes effect without a deployment*.
-
-### FR-16.1 / FR-04.1 — configuration and pipelines
-
-Every admin write is audited (three tests assert the audit row directly). The
-three default pipelines are verified stage-for-stage against the FRD, including
-probabilities (`10, 25, 45, 65, 85, 100, 0` for Services) and the Appendix B
-stagnation thresholds (14 days services, 7 days trial).
-
-### Verified by hand, not yet automated
-
-An end-to-end HTTP run against the real server: health 200 → `/me` 401 without a
-token → login → `/me` returns `role=super_admin` with 25 capabilities →
-`/pipelines` returns 3 pipelines with 7 services stages → `/auth/sessions`
-shows the current device → `POST /admin/fields` creates a field → refresh
-rotates the token → logout 204.
+Budget is 2 s. The margin is large enough that a number alone would not prove
+much — a seq scan on 50k rows is also fast — so the test additionally asserts on
+`EXPLAIN` output that the plan is `Index Scan using idx_lead_owner on lead` and
+that no `Seq Scan` appears. That assertion is what actually fails if someone
+reorders the index later.
 
 ---
 
-## Decisions taken
+## Decisions taken this task
 
-**Audit writes live in the shared kernel, not the `audit` module.** TAD 3.3
-assigns `audit_event` to the `audit` module, and reading, searching and
-retention will live there. The *writer* cannot: FR-14.1 needs the entry to be as
-durable as the change it records, so it must commit in the same transaction.
-Routing it through an event and a consumer would make the trail eventually
-consistent, and an audit entry that can be lost while the change survives is a
-log, not an audit trail. It follows the outbox publisher's pattern exactly —
-takes the caller's transaction, no overload that opens its own.
+**The inbound payload commits before it is processed.** The obvious shape —
+land the event and process it in one transaction — loses the payload whenever
+processing fails, which is exactly when you need it. `receive` commits the raw
+body to `integration_inbound_event` and returns; `process` runs afterwards and
+records its own failure against that row. A failed webhook is therefore visible
+in the admin error list with the body that caused it, and retry is a real
+replay, not a guess.
 
-**Pipeline and stage tables live in `pipeline`, not `admin`.** The task asked
-for pipeline CRUD under `admin`; TAD 3.3 assigns those tables to the `pipeline`
-module. The tables and service are in `pipeline` and the admin console edits
-them through its public service. Functionally identical, and it keeps the
-boundary rule honest.
+**Dedupe is one query, not four.** Four round trips would have been simpler to
+read, but the duplicate check sits on the create path of every capture channel.
+A single UNION over four strategies keeps it to one round trip and lets the
+strategies be ranked in SQL.
 
-**The tenant scope is opened by an interceptor, not middleware.** Nest runs
-middleware *before* guards, so the original `TenantContextMiddleware` would have
-needed the authenticated principal before authentication had run — it rejected
-every request. Interceptors run after guards, which is exactly when the
-principal exists.
+**Blocking and warning duplicates are different things.** An exact email or
+phone match blocks — it is the same person. A shared company domain does not:
+three people at one company are three leads, and blocking there would make the
+system unusable for exactly the accounts worth having. Domain and fuzzy matches
+come back as candidates with Merge / Create-anyway.
 
-**Guards are global and closed by default.** Authentication that must be
-remembered on each new controller is authentication that will eventually be
-forgotten, and the route that forgets it is the one nobody tests. `@Public()` is
-the visible opt-out.
+**`dto/lead-status.contract.ts` exists because of a boundary rule.** The DTOs
+needed the status list, and importing it from `internal/domain` would have put a
+public file downstream of a private one. The contract lives in `dto/` and the
+domain imports it — the dependency points the way the boundary allows.
 
-**A `KernelModule` marked `@Global()`.** Every feature module needs `TenantDb`,
-Redis and the audit writer; the alternative is fourteen import lists that must
-not disagree, plus a real risk of two modules ending up with two pools.
-`@Global()` is right for infrastructure that is singular by definition and wrong
-for anything with business meaning — nothing in it has any.
+**Conversion calls `account` and `pipeline` through their public services, in
+one transaction.** ADR-03 says cross-module *writes* go through events, and an
+eventually-consistent conversion is indefensible: FR-02.13 promises the user a
+contact, an account and a deal when the button returns. The rule that survives
+is the one that matters — no module touches another's tables. `createInTransaction` methods take the caller's transaction, exactly as the audit writer
+does.
 
-**Tenant provisioning is a superuser operation.** `tenant` is FORCE RLS with a
-policy keyed on `app.tenant_id`, so outside a tenant scope no application role —
-including the owner — can insert the root row. This matches the FRD: v1 serves
-Medro only and no FR asks for tenant creation.
-
-**Every injected constructor parameter names its token with `@Inject`.** `tsx`
-compiles with esbuild, which does not implement `emitDecoratorMetadata`, so a
-type-only dependency resolves to `undefined` in development and the app boots
-only when built with `tsc`. This bit twice — once on `AppModule`, once on the
-guards and controllers.
+**Scoring conditions are data, interpreted by an allow-list.** ADR-07. An
+unknown operator scores zero and is ignored rather than throwing, because a
+rule an admin typed wrongly must not take down lead creation.
 
 ---
 
 ## Bugs found and fixed this task
 
-1. **`app_user` had no `created_by` / `updated_by`.** TAD 3.1 requires them on
-   every business table; migration 0001 gave only `created_at` / `updated_at`.
-   An invitation could not record who sent it — exactly the question FR-01.6's
-   audit trail exists to answer. Added in migration 0002 rather than by editing
-   0001, because a shipped migration is immutable.
-2. **`DEFAULT_TENANT_ID` was not a valid UUID.** `.env.example` carried
-   `00000000-0000-0000-0000-000000000001`, whose variant nibble fails `isUuid`,
-   so the first login would have thrown on the cast. Config now validates it at
-   boot.
-3. **The guards received an undefined `Reflector`** — the esbuild metadata issue
-   again, caught by the HTTP smoke test rather than by any unit test.
+All three were found by the new tests, not by review.
+
+1. **`idx_lead_owner` could not supply the ordering.** It was
+   `(tenant_id, owner_id, status, created_at DESC)`, so a My Leads query that
+   does not filter on status had `status` between the equality columns and the
+   sort column and fell back to a seq scan. Split into `idx_lead_owner`
+   (no `status`) and `idx_lead_owner_status`. This is the defect the `EXPLAIN`
+   assertion now guards.
+2. **Unindexed referencing FK columns.** `lead.merged_into_id` and
+   `opportunity.converted_from_lead_id` were not indexed, and Postgres does not
+   index a referencing column automatically — so deleting a lead scanned every
+   row of both tables to check the constraint. Invisible at test scale,
+   fatal at 50k: the cleanup step timed out.
+3. **Keyset pagination crashed on the second page.** `buildListQuery` passed
+   the cursor string through Drizzle's `gt`/`lt`, which run it through the
+   column's mapper and called `.toISOString()` on a string. Rewritten as raw
+   SQL with an explicit `CAST(… AS <column type>)`. This was a shared-kernel
+   defect that every module would have inherited.
+
+Also worth recording: **score history needed an `id DESC` tiebreaker.**
+`now()` is transaction-start time, so two history rows written in one
+transaction share `created_at` and "the latest score" was ambiguous. UUIDv7
+being time-ordered makes `id` the correct tiebreaker.
 
 ---
 
 ## Known gaps
 
-- **No OpenAPI document.** `@nestjs/swagger` and `zod-to-openapi` are not
-  installed, so `packages/api-client` still has nothing to generate from. This
-  blocks the SPA and is the next infrastructure item.
-- **Zod schemas are not yet in `packages/shared`.** The DTOs live in
-  `identity/dto`, so the "one definition, two consumers" rule is satisfied on
-  the server but not yet shared with the web app.
-- **No mail adapter.** `UserInvited` is published but nothing consumes it, so
-  the invitation token is returned in the response body. That has to stop being
-  true before this is exposed to real users.
-- **Consumer groups still have no handlers.** The worker starts 12 empty
-  consumers; `UserDeactivated` is published but no module moves records yet,
-  because no module owns records yet.
-- **`FieldMaskInterceptor` is applied to `UsersController` only.** Every
-  controller that returns a maskable object must declare `@MaskFieldsOf`. This
-  is a per-controller opt-in, which is the same shape of risk as the guards
-  were — it should become global when the second masked object appears.
+- **No OpenAPI document.** Unchanged, and now blocking more: 61 routes exist
+  and `packages/api-client` still has nothing to generate from. This is the
+  next infrastructure item.
+- **Zod schemas are still not in `packages/shared`.** The lead DTOs live in
+  `lead/dto`, so the "one definition, two consumers" rule holds on the server
+  only.
+- **`SlaBreached` has no consumer.** It is published and tested; nothing
+  escalates to a manager until FR-08 exists. This is why FR-02.8 is `WIP`.
+- **`EngagementRecorded` is a consumer-side stub.** Scoring reacts to it
+  correctly, but no module publishes one yet — activities (FR-05) will.
+- **No mail adapter.** Still true, and now it also means an inbound lead's
+  owner is never notified.
+- **CSV import is not built.** Day 5. The `receive` / `process` seam it plugs
+  into is.
 - **No CI run yet.** `infra/github-actions/ci.yml` exists but has never
-  executed.
+  executed. The integration suite is now ~4 minutes with the 50k seed, which
+  is worth knowing before it runs on every push.
 
 ---
 
 ## Next task
 
-**FR-02 — lead capture and management**, the spine of the MVP:
+**FR-05 — activities, tasks and follow-ups**, because three things already
+built are waiting on it:
 
-1. **FR-02.1** the lead record and manual creation, using the shared
-   `ListQueryBuilder` and `CustomFieldService` from day one.
-2. **FR-02.6** the status lifecycle with illegal transitions blocked.
-3. **FR-02.7 / FR-02.8** assignment (round-robin with load caps) and SLA timers
-   on business hours — the first real consumers of the outbox, and the first
-   handlers in `cg-lead`.
-4. **FR-02.9** rule-based scoring.
+1. `ActivityLogged` is what clears an SLA timer (FR-02.8). The clearing path is
+   tested through a direct call; it has never been driven by a real event.
+2. `EngagementRecorded` feeds the engagement half of the score (FR-02.9).
+3. Merge re-parents child rows by UPDATE and has nowhere to move activities and
+   tasks to yet.
 
-FR-02.7 and FR-02.8 are where the event pipeline stops being infrastructure with
-tests and starts carrying the product. They are also the first place a
-`UserDeactivated` consumer has records to move.
+After that, FR-04.2 proper — the opportunity board — which turns the conversion
+subset into the real deal record.

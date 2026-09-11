@@ -5,7 +5,9 @@ import {
 } from '@nestjs/common';
 import { TenantDb } from '../shared-kernel/db/tenant-db.js';
 import { RELAY_DB } from '../shared-kernel/di/tokens.js';
+import { AccountModule } from '../modules/account/index.js';
 import { AdminModule } from '../modules/admin/index.js';
+import { LeadModule } from '../modules/lead/index.js';
 import { IdentityModule } from '../modules/identity/index.js';
 import { PipelineModule } from '../modules/pipeline/index.js';
 import { readConfig } from './config.js';
@@ -46,7 +48,11 @@ const bootConfig = readConfig();
       defaultTenantId: bootConfig.defaultTenantId,
     }),
     AdminModule,
+    // Account and pipeline before lead: conversion calls both, so their
+    // providers must exist when the lead module is constructed.
+    AccountModule,
     PipelineModule,
+    LeadModule,
   ],
   controllers: [HealthController],
 })

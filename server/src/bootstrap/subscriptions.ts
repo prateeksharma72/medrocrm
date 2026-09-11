@@ -30,7 +30,16 @@ export function buildSubscriptionRegistry(): SubscriptionRegistry {
   registry.register({
     group: consumerGroup('lead'),
     eventTypes: [
+      // Its own LeadCreated, because scoring runs off the event rather than
+      // inline in create — the 60-second capture path (FR-02.2) must not wait
+      // on rule evaluation. A module subscribing to itself is unusual but
+      // correct here: the work is genuinely asynchronous.
+      DomainEventType.LeadCreated,
+      // Engagement drives the engagement score bucket (FR-02.9).
       DomainEventType.EngagementRecorded,
+      // An owner activity is the SLA first touch that clears the timer
+      // (FR-02.8).
+      DomainEventType.ActivityLogged,
       DomainEventType.ProductEventReceived,
       DomainEventType.WhatsAppReceived,
       DomainEventType.EmailReceived,

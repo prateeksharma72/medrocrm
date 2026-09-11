@@ -28,20 +28,28 @@ import {
  *   "Rep calling an API for another team's deal receives 403"  → the IDOR tests
  *   "hidden field is absent from API payload, not just UI"     → the mask tests
  *
- * The `lead` module does not exist yet, so these run against a stub table with
- * the ownership columns a real lead will have (`owner_id`, `owner_team_id`).
- * That is enough: the thing under test is `AccessService`, which never sees the
- * rest of a lead. When FR-02 lands, the predicate it produces is the one the
- * real lead repository will use.
+ * These run against the REAL `lead` table. They used a stub before FR-02
+ * existed; now that it does, the predicate is exercised against the rows it
+ * actually protects, which is the only version of this test worth keeping.
  */
-const stubLead = pgTable('stub_lead', {
+/**
+ * The real lead table (FR-02 shipped it), not a stub.
+ *
+ * The stub existed so these tests could run before `lead` did. Now that the
+ * table is real, the ACL predicate is exercised against the rows it will
+ * actually protect — which is the only version of this test worth having.
+ *
+ * Only the columns the ACL and the mask touch are declared; the lead module
+ * owns the full schema and this suite has no business knowing the rest.
+ */
+const leadTable = pgTable('lead', {
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull(),
   ownerId: uuid('owner_id'),
   ownerTeamId: uuid('owner_team_id'),
-  company: text('company').notNull(),
-  /** The field a Rep must not see, standing in for deal margin (FRD 3.3). */
-  margin: text('margin'),
+  company: text('company'),
+  /** Stands in for deal margin — a field FRD 3.3 hides from a Rep. */
+  competitor: text('competitor'),
 });
 
 describe.runIf(inject('containersAvailable'))('identity: RBAC', () => {
@@ -76,35 +84,32 @@ describe.runIf(inject('containersAvailable'))('identity: RBAC', () => {
     leadOfRepB = newId();
 
     await asSuperuser(async (client) => {
-      await client.query(
-        `CREATE TABLE IF NOT EXISTS stub_lead (
-           id uuid PRIMARY KEY,
-           tenant_id uuid NOT NULL,
-           owner_id uuid,
-           owner_team_id uuid,
-           company text NOT NULL,
-           margin text
-         )`,
-      );
-      await client.query('GRANT SELECT, INSERT, UPDATE ON stub_lead TO crm_app');
-
+      // The real lead table, seeded through SQL rather than the lead service:
+      // this suite is about AccessService, and going through create() would
+      // drag assignment, SLA and scoring into a test that cares about none of
+      // them. The columns set are exactly the ones the ACL and mask read.
       for (const [id, owner, team, company] of [
         [leadOfRepA, repA, teamA, 'Acme'],
         [leadOfRepA2, repA2, teamA, 'Beta'],
         [leadOfRepB, repB, teamB, 'Gamma'],
       ] as const) {
         await client.query(
-          `INSERT INTO stub_lead (id, tenant_id, owner_id, owner_team_id, company, margin)
-           VALUES ($1, '01900000-0000-7000-8000-000000000001', $2, $3, $4, '42%')`,
+          `INSERT INTO lead
+             (id, tenant_id, owner_id, owner_team_id, company, competitor,
+              source_id, business_line, status)
+           VALUES ($1, '01900000-0000-7000-8000-000000000001', $2, $3, $4,
+                   'Keka',
+                   '01900000-0011-7000-8000-000000000004', 'services', 'new')`,
           [id, owner, team, company],
         );
       }
 
-      // A Rep may not see deal margin (FRD 3.3 field-level security).
+      // A Rep may not see the competitor field — standing in for the deal
+      // margin FRD 3.3 hides from a Rep.
       await client.query(
         `INSERT INTO field_permission
            (id, tenant_id, role_id, object_type, field_key, visibility, created_at, updated_at)
-         VALUES ($1, '01900000-0000-7000-8000-000000000001', $2, 'stub_lead', 'margin', 'hidden', now(), now())
+         VALUES ($1, '01900000-0000-7000-8000-000000000001', $2, 'lead', 'competitor', 'hidden', now(), now())
          ON CONFLICT DO NOTHING`,
         [newId(), ROLE.salesRep],
       );
@@ -160,28 +165,33 @@ describe.runIf(inject('containersAvailable'))('identity: RBAC', () => {
   // --- the record ACL (TAD 2.5, check 2) ---------------------------------
 
   const spec = (): ListQuerySpec => ({
-    columns: { company: stubLead.company },
-    tiebreaker: stubLead.id,
+    columns: { company: leadTable.company },
+    tiebreaker: leadTable.id,
     defaultSort: { field: 'company', direction: 'asc' },
   });
 
   async function listVisible(userId: Uuid): Promise<string[]> {
     const principal = await principalOf(userId);
     const predicate = h.access.recordAclPredicate(principal, 'lead.read', {
-      ownerId: stubLead.ownerId,
-      ownerTeamId: stubLead.ownerTeamId,
+      ownerId: leadTable.ownerId,
+      ownerTeamId: leadTable.ownerTeamId,
     });
     const plan = buildListQuery({}, spec(), predicate);
 
     return asUser(userId, () =>
-      h.db.read('stub.list', async ({ db }) => {
+      h.db.read('lead.list', async ({ db }) => {
         const rows = await db
-          .select({ company: stubLead.company })
-          .from(stubLead)
+          .select({ company: leadTable.company })
+          .from(leadTable)
           .where(plan.where)
           .orderBy(...plan.orderBy)
           .limit(plan.limit);
-        return rows.map((row) => row.company);
+        // company is nullable on the real lead table (a lead may have only a
+        // contact name), so the nulls are filtered rather than the signature
+        // widened — this test is about which ROWS come back, not their shape.
+        return rows
+          .map((row) => row.company)
+          .filter((company): company is string => company !== null);
       }),
     );
   }
@@ -202,15 +212,15 @@ describe.runIf(inject('containersAvailable'))('identity: RBAC', () => {
     // the page counts alone would leak their existence.
     const principal = await principalOf(repA);
     const predicate = h.access.recordAclPredicate(principal, 'lead.read', {
-      ownerId: stubLead.ownerId,
-      ownerTeamId: stubLead.ownerTeamId,
+      ownerId: leadTable.ownerId,
+      ownerTeamId: leadTable.ownerTeamId,
     });
     expect(predicate).toBeDefined();
 
     const managerPredicate = h.access.recordAclPredicate(
       await principalOf(manager),
       'lead.read',
-      { ownerId: stubLead.ownerId, ownerTeamId: stubLead.ownerTeamId },
+      { ownerId: leadTable.ownerId, ownerTeamId: leadTable.ownerTeamId },
     );
     // `all` composes nothing rather than a TRUE literal.
     expect(managerPredicate).toBeUndefined();
@@ -224,7 +234,7 @@ describe.runIf(inject('containersAvailable'))('identity: RBAC', () => {
     const principal = await principalOf(repA);
     const record = await asSuperuser((client) =>
       client
-        .query(`SELECT owner_id, owner_team_id FROM stub_lead WHERE id = $1`, [
+        .query(`SELECT owner_id, owner_team_id FROM lead WHERE id = $1`, [
           leadOfRepB,
         ])
         .then((result) => result.rows[0]),
@@ -242,7 +252,7 @@ describe.runIf(inject('containersAvailable'))('identity: RBAC', () => {
     const principal = await principalOf(repA);
     const record = await asSuperuser((client) =>
       client
-        .query(`SELECT owner_id, owner_team_id FROM stub_lead WHERE id = $1`, [
+        .query(`SELECT owner_id, owner_team_id FROM lead WHERE id = $1`, [
           leadOfRepB,
         ])
         .then((result) => result.rows[0]),
@@ -297,25 +307,25 @@ describe.runIf(inject('containersAvailable'))('identity: RBAC', () => {
     // say its value is unknown.
     const principal = await principalOf(repA);
     const mask = await asUser(repA, () =>
-      h.access.fieldMaskFor(principal, 'stub_lead'),
+      h.access.fieldMaskFor(principal, 'lead'),
     );
 
-    const masked = mask.apply({ id: leadOfRepA, company: 'Acme', margin: '42%' });
+    const masked = mask.apply({ id: leadOfRepA, company: 'Acme', competitor: 'Keka' });
 
     expect(masked).toEqual({ id: leadOfRepA, company: 'Acme' });
-    expect('margin' in masked).toBe(false);
+    expect('competitor' in masked).toBe(false);
   });
 
   it('FR-01.4: a role with no restrictions sees the field', async () => {
     const principal = await principalOf(manager);
     const mask = await asUser(manager, () =>
-      h.access.fieldMaskFor(principal, 'stub_lead'),
+      h.access.fieldMaskFor(principal, 'lead'),
     );
 
     expect(mask.hasRestrictions).toBe(false);
-    expect(mask.apply({ company: 'Acme', margin: '42%' })).toEqual({
+    expect(mask.apply({ company: 'Acme', competitor: 'Keka' })).toEqual({
       company: 'Acme',
-      margin: '42%',
+      competitor: 'Keka',
     });
   });
 
@@ -323,10 +333,10 @@ describe.runIf(inject('containersAvailable'))('identity: RBAC', () => {
     // A 403 would confirm the field exists, which is what hiding it prevents.
     const principal = await principalOf(repA);
     const mask = await asUser(repA, () =>
-      h.access.fieldMaskFor(principal, 'stub_lead'),
+      h.access.fieldMaskFor(principal, 'lead'),
     );
 
-    expect(() => mask.assertWritable({ company: 'Acme', margin: '10%' })).toThrow(
+    expect(() => mask.assertWritable({ company: 'Acme', competitor: '10%' })).toThrow(
       HiddenFieldWriteError,
     );
     expect(() => mask.assertWritable({ company: 'Acme' })).not.toThrow();
@@ -337,7 +347,7 @@ describe.runIf(inject('containersAvailable'))('identity: RBAC', () => {
       client.query(
         `INSERT INTO field_permission
            (id, tenant_id, role_id, object_type, field_key, visibility, created_at, updated_at)
-         VALUES ($1, '01900000-0000-7000-8000-000000000001', $2, 'stub_lead', 'cf.internal_note', 'hidden', now(), now())
+         VALUES ($1, '01900000-0000-7000-8000-000000000001', $2, 'lead', 'cf.internal_note', 'hidden', now(), now())
          ON CONFLICT DO NOTHING`,
         [newId(), ROLE.salesRep],
       ),
@@ -345,7 +355,7 @@ describe.runIf(inject('containersAvailable'))('identity: RBAC', () => {
 
     const principal = await principalOf(repA);
     const mask = await asUser(repA, () =>
-      h.access.fieldMaskFor(principal, 'stub_lead'),
+      h.access.fieldMaskFor(principal, 'lead'),
     );
 
     const masked = mask.apply({

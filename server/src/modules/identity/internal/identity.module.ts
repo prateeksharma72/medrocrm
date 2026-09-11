@@ -51,6 +51,11 @@ export class IdentityModule {
   static register(options: IdentityModuleOptions) {
     return {
       module: IdentityModule,
+      // Global because the guards are global and AccessService is the
+      // authorization every module composes. The alternative is every feature
+      // module importing identity, which is bookkeeping that will eventually
+      // be forgotten on the one module where it matters.
+      global: true,
       imports: [PassportModule.register({ defaultStrategy: 'jwt' })],
       controllers: [AuthController, UsersController],
       providers: [

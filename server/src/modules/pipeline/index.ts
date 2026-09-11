@@ -13,6 +13,13 @@
  */
 export { PipelineModule } from './internal/pipeline.module.js';
 export { PipelineConfigService } from './internal/service/pipeline-config.service.js';
+
+/**
+ * Opportunity creation, for FR-02.13 conversion. Takes the caller's
+ * transaction so all three converted records commit together.
+ */
+export { OpportunityService } from './internal/service/opportunity.service.js';
+export type { CreateOpportunityInput } from './internal/service/opportunity.service.js';
 export type {
   PipelineWithStages,
   StageInput,

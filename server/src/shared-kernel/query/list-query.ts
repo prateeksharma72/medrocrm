@@ -1,4 +1,4 @@
-import { and, asc, desc, gt, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, or, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { ValidationError, type FieldError } from '../errors/problem.js';
 
@@ -262,21 +262,55 @@ function buildCursorSeek(
   spec: ListQuerySpec,
 ): SQL {
   const [sortValue, tiebreakerValue] = decodeCursor(cursor);
-  const beyond = sort.direction === 'desc' ? lt : gt;
+  const descending = sort.direction === 'desc';
 
   if (sortValue === null) {
     // A null sort value sorts last ascending; the only rows still to come are
     // those with the same null and a greater tiebreaker.
     return and(
       sql`${sortColumn} IS NULL`,
-      beyond(spec.tiebreaker, tiebreakerValue),
+      beyond(spec.tiebreaker, tiebreakerValue, descending),
     )!;
   }
 
   return or(
-    beyond(sortColumn, sortValue),
-    and(sql`${sortColumn} = ${sortValue}`, beyond(spec.tiebreaker, tiebreakerValue)),
+    beyond(sortColumn, sortValue, descending),
+    and(
+      sql`${sortColumn} = ${castFor(sortColumn, sortValue)}`,
+      beyond(spec.tiebreaker, tiebreakerValue, descending),
+    ),
   )!;
+}
+
+/**
+ * A cursor comparison, built as raw SQL rather than with Drizzle's `gt`/`lt`.
+ *
+ * Those helpers push the value through the COLUMN's mapper, which for a
+ * timestamp column calls `.toISOString()` — and a cursor value is always a
+ * string, because that is what survives base64 encoding. The result was a
+ * `value.toISOString is not a function` crash the moment anyone paged a list
+ * sorted by a date, which is the default sort on every list we have.
+ *
+ * Comparing through `sql` leaves the parameter untyped, and PostgreSQL infers
+ * it from the column it is compared against — which is exactly the behaviour
+ * wanted, and works for every column type without this function knowing them.
+ */
+function beyond(column: PgColumn, value: string, descending: boolean): SQL {
+  return descending
+    ? sql`${column} < ${castFor(column, value)}`
+    : sql`${column} > ${castFor(column, value)}`;
+}
+
+/**
+ * The bound value, cast to the column's own type.
+ *
+ * The type comes from the schema via `getSQLType()`, never from the request, so
+ * interpolating it raw carries nothing a caller supplied. The VALUE stays a
+ * bound parameter.
+ */
+function castFor(column: PgColumn, value: string): SQL {
+  const columnType = column.getSQLType();
+  return sql`CAST(${value} AS ${sql.raw(columnType)})`;
 }
 
 function resolveSortColumn(field: string, spec: ListQuerySpec): PgColumn {

@@ -43,29 +43,69 @@ Phase mapping (FRD Section 9): Phase 1 = Foundation/MVP · Phase 2 = Productivit
 
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
-| FR-02.1 | Manual lead creation with mandatory fields (name/company, one contact channel, source, business line) | P0 | TODO |
-| FR-02.2 | Automatic capture: web forms, MedroWorks trial events, sales@ email, Apollo push, CSV, public API — within 60 s | P0 | TODO |
-| FR-02.3 | Two-level lead source taxonomy (Source → Sub-source) with UTM capture | P0 | DEFERRED |
-| FR-02.4 | Duplicate detection: email exact, phone E.164, company domain, fuzzy name+company | P0 | TODO |
-| FR-02.5 | Merge leads/contacts with field-by-field survivorship and full history retention | P0 | TODO |
-| FR-02.6 | Lead status lifecycle with blocked illegal transitions, Unqualified reason, Nurture revisit date | P0 | TODO |
-| FR-02.7 | Assignment rules: round-robin per line/territory, load caps, ownership by source, manager override | P0 | TODO |
-| FR-02.8 | SLA timers per source with business hours per territory and manager escalation on breach | P0 | TODO |
-| FR-02.9 | Rule-based lead scoring (ICP fit + engagement), admin-editable, score history | P0 | TODO |
+| FR-02.1 | Manual lead creation with mandatory fields (name/company, one contact channel, source, business line) | P0 | DONE |
+| FR-02.2 | Automatic capture: web forms, MedroWorks trial events, sales@ email, Apollo push, CSV, public API — within 60 s | P0 | WIP |
+| FR-02.3 | Two-level lead source taxonomy (Source → Sub-source) with UTM capture | P0 | DONE |
+| FR-02.4 | Duplicate detection: email exact, phone E.164, company domain, fuzzy name+company | P0 | DONE |
+| FR-02.5 | Merge leads/contacts with field-by-field survivorship and full history retention | P0 | DONE |
+| FR-02.6 | Lead status lifecycle with blocked illegal transitions, Unqualified reason, Nurture revisit date | P0 | DONE |
+| FR-02.7 | Assignment rules: round-robin per line/territory, load caps, ownership by source, manager override | P0 | DONE |
+| FR-02.8 | SLA timers per source with business hours per territory and manager escalation on breach | P0 | WIP |
+| FR-02.9 | Rule-based lead scoring (ICP fit + engagement), admin-editable, score history | P0 | DONE |
 | FR-02.10 | Enrichment on create from Apollo.io; enriched fields flagged, never overwrite manual edits | P1 | TODO |
-| FR-02.11 | Lead views (My/Team/Unassigned/SLA at risk/Hot/by source) + saved custom views | P0 | TODO |
-| FR-02.12 | Qualification panel: BANT, ICP checklist, pain points, current tool, tech stack, competitor | P0 | TODO |
-| FR-02.13 | Convert lead to Contact + Account + Opportunity, optionally onto an existing account | P0 | TODO |
-| FR-02.14 | Bulk actions (assign, status, sequence, tag, delete, export) — async with progress | P0 | TODO |
-| FR-02.15 | Tags and dynamic segments for campaigns and reporting | P1 | TODO |
-| FR-02.16 | Web form builder with embeddable forms, spam protection, per-form routing | P1 | TODO |
+| FR-02.11 | Lead views (My/Team/Unassigned/SLA at risk/Hot/by source) + saved custom views | P0 | DONE |
+| FR-02.12 | Qualification panel: BANT, ICP checklist, pain points, current tool, tech stack, competitor | P0 | DONE |
+| FR-02.13 | Convert lead to Contact + Account + Opportunity, optionally onto an existing account | P0 | DONE |
+| FR-02.14 | Bulk actions (assign, status, sequence, tag, delete, export) — async with progress | P0 | WIP |
+| FR-02.15 | Tags and dynamic segments for campaigns and reporting | P1 | WIP |
+| FR-02.16 | Web form builder with embeddable forms, spam protection, per-form routing | P1 | WIP |
+
+**FR-02.3 is `DONE`, not `DEFERRED`.** The CUT list cuts *marketing attribution
+and UTM beyond a single source field* - it does not cut the source taxonomy
+itself, which FR-02.7 routes on and FR-09.2 reports on. Source -> Sub-source is
+built as a self-referencing `lead_source` tree with admin-addable children,
+seeded from the FRD's own examples, plus one free-text `campaign` column. There
+are no UTM tables and no attribution model; that part stays cut.
+
+**FR-02.2 is `WIP`.** The public API and the per-form webhook
+(`POST /api/v1/inbound/leads`, API key + honeypot) are built and land through
+`integration_inbound_event`, so a replayed payload is refused and a failed one is
+retryable from the admin error list. CSV import is Day 5, and the sales@ email,
+Apollo push and MedroWorks trial-event channels wait on their adapters - the
+`receive` / `process` seam they plug into exists today.
+
+**FR-02.8 is `WIP`.** Per-source policies, territory business hours with
+holidays, the 50% and 100% delayed timers and the clearing on first owner touch
+are built and tested, and `SlaBreached` is published. The row closes when FR-08
+consumes it and a manager is actually escalated to - publishing an event nobody
+reads is not an escalation.
+
+**FR-02.14 is `WIP`.** Assign, status, tag and delete run as BullMQ jobs with
+durable progress in `bulk_job` and a partial-failure summary, capped at 500
+records. Enrol-in-sequence waits on FR-06 and bulk export on FR-13.1; neither
+has anything to call yet.
+
+**FR-02.15 is `WIP`.** Tags are built (`lead_tag`, bulk tag and untag,
+filterable). Dynamic segments - a saved filter that re-evaluates into a
+membership list - are not; saved views cover the query half and nothing
+materialises membership.
+
+**FR-02.16 is `WIP`.** `lead_form`, with a per-form API key, a honeypot field
+and per-form source and owner routing, is built and is what FR-02.2's webhook
+authenticates against. The embeddable builder UI is not built.
+
+**FR-03.1 / FR-03.2 / FR-04.2 are `WIP`.** FR-02.13 has to write somewhere, so
+`account`, `account_domain`, `contact`, `contact_email`, `contact_phone` and
+`opportunity` exist with the columns conversion needs, created only through those
+modules' public services. Hierarchy, health, the 360 view, consent flags, line
+items and forecast roll-ups are untouched.
 
 ## FR-03 Contacts and Accounts
 
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
-| FR-03.1 | Account record with hierarchy, domains, type, territory, health | P0 | TODO |
-| FR-03.2 | Contact record with buying role, multiple emails/phones, consent flags | P0 | TODO |
+| FR-03.1 | Account record with hierarchy, domains, type, territory, health | P0 | WIP |
+| FR-03.2 | Contact record with buying role, multiple emails/phones, consent flags | P0 | WIP |
 | FR-03.3 | Account 360 view — contacts, opportunities, timeline, emails, quotes, subscriptions, documents | P0 | TODO |
 | FR-03.4 | Account ownership, team access and territory (India / UAE / US / Other) | P0 | TODO |
 | FR-03.5 | MedroWorks subscription panel; MRR computation; renewal pipeline 90 days prior | P0 | TODO |
@@ -78,7 +118,7 @@ Phase mapping (FRD Section 9): Phase 1 = Foundation/MVP · Phase 2 = Productivit
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
 | FR-04.1 | Multiple pipelines with configurable stages, order, probability, required fields, exit checklists | P0 | WIP |
-| FR-04.2 | Opportunity record with multi-currency, INR base conversion, forecast category | P0 | TODO |
+| FR-04.2 | Opportunity record with multi-currency, INR base conversion, forecast category | P0 | WIP |
 | FR-04.3 | Kanban board and list view with drag-and-drop, inline edit, filters | P0 | TODO |
 | FR-04.4 | Deal ageing and stagnation flags against stage benchmarks | P0 | TODO |
 | FR-04.5 | Closed Lost requires reason + competitor; Closed Won requires signed doc or PO number | P0 | TODO |

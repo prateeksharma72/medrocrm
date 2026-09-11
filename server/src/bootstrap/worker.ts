@@ -2,9 +2,11 @@ import { NestFactory } from '@nestjs/core';
 import type { INestApplicationContext } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import { TenantDb } from '../shared-kernel/db/tenant-db.js';
-import { EventConsumer } from '../shared-kernel/outbox/consumer.js';
+import { EventConsumer, type EventHandler } from '../shared-kernel/outbox/consumer.js';
 import { OutboxRelay } from '../shared-kernel/outbox/relay.worker.js';
 import { SubscriptionRegistry } from '../shared-kernel/outbox/subscription-registry.js';
+import { LeadEventHandlers, LeadJobs } from '../modules/lead/index.js';
+import { consumerGroup } from '../shared-kernel/outbox/subscription-registry.js';
 import { AppModule } from './app.module.js';
 import { REDIS } from '../shared-kernel/di/tokens.js';
 
@@ -54,15 +56,17 @@ export async function startWorker(): Promise<WorkerHandle> {
   // every other group's polling — and closing any one queue would disconnect
   // the rest. `duplicate()` inherits the configured options, including the
   // `maxRetriesPerRequest: null` that blocking commands require.
+  // Each module contributes the handlers for its own group. A group with no
+  // handlers yet still gets a consumer: the relay enqueues by subscription, so
+  // an undrained group would accumulate a backlog invisibly.
+  const handlersByGroup = new Map<string, Record<string, EventHandler>>([
+    [consumerGroup('lead'), context.get(LeadEventHandlers).handlers()],
+  ]);
+
   const consumers = registry.allGroups().map(
     (group) =>
       new EventConsumer(
-        {
-          group,
-          // Handlers are registered by their modules as those modules are
-          // built. Empty today, and deliberately not faked.
-          handlers: {},
-        },
+        { group, handlers: handlersByGroup.get(group) ?? {} },
         db,
         redis.duplicate(),
       ),
@@ -70,6 +74,11 @@ export async function startWorker(): Promise<WorkerHandle> {
 
   for (const consumer of consumers) consumer.start();
   relay.start();
+
+  // The lead module's own scheduled work: the SLA sweep, the nurture reopen
+  // and the bulk-action queue (FR-02.6, FR-02.8, FR-02.14).
+  const leadJobs = context.get(LeadJobs);
+  await leadJobs.start();
 
   console.log(
     `[worker] relay started; ${consumers.length} consumer group(s) draining`,
@@ -80,6 +89,7 @@ export async function startWorker(): Promise<WorkerHandle> {
     relay,
     consumers,
     async stop(): Promise<void> {
+      await leadJobs.stop();
       await relay.stop();
       await Promise.all(consumers.map((consumer) => consumer.stop()));
       await context.close();
