@@ -5,7 +5,9 @@ import { TenantDb } from '../shared-kernel/db/tenant-db.js';
 import { EventConsumer, type EventHandler } from '../shared-kernel/outbox/consumer.js';
 import { OutboxRelay } from '../shared-kernel/outbox/relay.worker.js';
 import { SubscriptionRegistry } from '../shared-kernel/outbox/subscription-registry.js';
+import { AccountEventHandlers, AccountJobs } from '../modules/account/index.js';
 import { LeadEventHandlers, LeadJobs } from '../modules/lead/index.js';
+import { PipelineEventHandlers } from '../modules/pipeline/index.js';
 import { consumerGroup } from '../shared-kernel/outbox/subscription-registry.js';
 import { AppModule } from './app.module.js';
 import { REDIS } from '../shared-kernel/di/tokens.js';
@@ -61,6 +63,8 @@ export async function startWorker(): Promise<WorkerHandle> {
   // an undrained group would accumulate a backlog invisibly.
   const handlersByGroup = new Map<string, Record<string, EventHandler>>([
     [consumerGroup('lead'), context.get(LeadEventHandlers).handlers()],
+    [consumerGroup('account'), context.get(AccountEventHandlers).handlers()],
+    [consumerGroup('pipeline'), context.get(PipelineEventHandlers).handlers()],
   ]);
 
   const consumers = registry.allGroups().map(
@@ -80,6 +84,12 @@ export async function startWorker(): Promise<WorkerHandle> {
   const leadJobs = context.get(LeadJobs);
   await leadJobs.start();
 
+  // The account module's daily renewal sweep (FR-03.5): 90 days before a
+  // subscription renews, it publishes SubscriptionRenewalDue and `pipeline`
+  // opens the renewal deal.
+  const accountJobs = context.get(AccountJobs);
+  await accountJobs.start();
+
   console.log(
     `[worker] relay started; ${consumers.length} consumer group(s) draining`,
   );
@@ -90,6 +100,7 @@ export async function startWorker(): Promise<WorkerHandle> {
     consumers,
     async stop(): Promise<void> {
       await leadJobs.stop();
+      await accountJobs.stop();
       await relay.stop();
       await Promise.all(consumers.map((consumer) => consumer.stop()));
       await context.close();

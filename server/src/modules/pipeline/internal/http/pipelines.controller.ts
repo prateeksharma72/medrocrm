@@ -1,7 +1,19 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { z } from 'zod';
 import type { Uuid } from '../../../../shared-kernel/ids/uuidv7.js';
-import { RequirePermission } from '../../../identity/index.js';
+import type { SecurityPrincipal } from '../../../../shared-kernel/security/principal.js';
+import { CurrentUser, RequirePermission } from '../../../identity/index.js';
+import { BoardService } from '../service/board.service.js';
 import { PipelineConfigService } from '../service/pipeline-config.service.js';
 
 /**
@@ -40,6 +52,7 @@ export class PipelinesController {
   constructor(
     @Inject(PipelineConfigService)
     private readonly pipelines: PipelineConfigService,
+    @Inject(BoardService) private readonly boards: BoardService,
   ) {}
 
   @Get()
@@ -50,6 +63,31 @@ export class PipelinesController {
   @Get(':key')
   async byKey(@Param('key') key: string) {
     return this.pipelines.byKey(key);
+  }
+
+  /**
+   * The Kanban board (FR-04.3) — every stage of the pipeline with its cards
+   * and its totals, empty columns included.
+   *
+   * Declared before the stage routes only for readability; Nest matches on the
+   * full path, and `:key/board` cannot collide with `:key/stages`.
+   */
+  @Get(':key/board')
+  @RequirePermission('deal.read')
+  async board(
+    @CurrentUser() principal: SecurityPrincipal,
+    @Param('key') key: string,
+    @Query('ownerId') ownerId?: string,
+    @Query('territoryId') territoryId?: string,
+    @Query('businessLine') businessLine?: string,
+    @Query('minAmount') minAmount?: string,
+  ) {
+    return this.boards.board(principal, key, {
+      ownerId,
+      territoryId,
+      businessLine,
+      minAmount: minAmount ? Number(minAmount) : undefined,
+    });
   }
 
   @Post(':key/stages')

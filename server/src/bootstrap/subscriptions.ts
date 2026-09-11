@@ -46,11 +46,13 @@ export function buildSubscriptionRegistry(): SubscriptionRegistry {
     ],
   });
 
-  // account — FR-03. A converted lead becomes an account and contact.
+  // account — FR-03. A converted lead becomes an account and contact, and any
+  // logged activity keeps the account's "last activity" honest (FR-03.3).
   registry.register({
     group: consumerGroup('account'),
     eventTypes: [
       DomainEventType.LeadConverted,
+      DomainEventType.ActivityLogged,
       DomainEventType.ProductEventReceived,
     ],
   });
@@ -63,6 +65,9 @@ export function buildSubscriptionRegistry(): SubscriptionRegistry {
       DomainEventType.QuoteSent,
       DomainEventType.SignatureCompleted,
       DomainEventType.SubscriptionRenewalDue,
+      // FR-04.4: the stagnation flag is measured from the last activity, so a
+      // deal that was talked about today must stop counting as stale.
+      DomainEventType.ActivityLogged,
     ],
   });
 

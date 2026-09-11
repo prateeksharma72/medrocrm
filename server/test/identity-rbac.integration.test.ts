@@ -165,7 +165,7 @@ describe.runIf(inject('containersAvailable'))('identity: RBAC', () => {
   // --- the record ACL (TAD 2.5, check 2) ---------------------------------
 
   const spec = (): ListQuerySpec => ({
-    columns: { company: leadTable.company },
+    columns: { company: leadTable.company, id: leadTable.id },
     tiebreaker: leadTable.id,
     defaultSort: { field: 'company', direction: 'asc' },
   });
@@ -176,7 +176,18 @@ describe.runIf(inject('containersAvailable'))('identity: RBAC', () => {
       ownerId: leadTable.ownerId,
       ownerTeamId: leadTable.ownerTeamId,
     });
-    const plan = buildListQuery({}, spec(), predicate);
+    // Narrowed to this suite's own three rows.
+    //
+    // `manager` holds lead.read at `all` scope, so without this the assertion
+    // would be "the manager sees every lead any other test file happened to
+    // create" — which is true, and is a statement about the scheduler rather
+    // than about the ACL. The predicate under test is still the one composed
+    // above; this only bounds the fixture.
+    const plan = buildListQuery(
+      { filter: `id:in:${[leadOfRepA, leadOfRepA2, leadOfRepB].join('|')}` },
+      spec(),
+      predicate,
+    );
 
     return asUser(userId, () =>
       h.db.read('lead.list', async ({ db }) => {

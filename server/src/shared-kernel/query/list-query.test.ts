@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pgTable, text, timestamp, uuid, jsonb } from 'drizzle-orm/pg-core';
 import { ValidationError } from '../errors/problem.js';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import {
   buildListQuery,
   decodeCursor,
@@ -26,6 +27,11 @@ const probe = pgTable('probe', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   customFields: jsonb('custom_fields').notNull(),
 });
+
+/** Renders a built SQL fragment, so a test can assert on what will be sent. */
+const dialect = new PgDialect();
+const toSql = (fragment: Parameters<PgDialect['sqlToQuery']>[0]) =>
+  dialect.sqlToQuery(fragment);
 
 const spec: ListQuerySpec = {
   columns: {
@@ -194,5 +200,40 @@ describe('paginate', () => {
 
     expect(page.items).toHaveLength(2);
     expect(page.nextCursor).toBeNull();
+  });
+});
+
+describe('the `in` operator', () => {
+  it('casts an `in` list to the column type, so a uuid column is filterable', () => {
+    // `uuid = ANY(text[])` is not an operator PostgreSQL has (42809), so an
+    // uncast array made `owner_id:in:...` an error on every list in the system
+    // rather than a result. The cast comes from the schema, never the request.
+    const plan = buildListQuery(
+      {
+        filter:
+          'owner_id:in:01900000-0000-7000-8000-000000000001|01900000-0000-7000-8000-000000000002',
+      },
+      spec,
+      undefined,
+    );
+
+    const { sql: text } = toSql(plan.where!);
+    expect(text).toContain('uuid[]');
+  });
+
+  it('casts an `in` list on a text column to text[]', () => {
+    const plan = buildListQuery({ filter: 'status:in:new|working' }, spec, undefined);
+    const { sql: text } = toSql(plan.where!);
+    expect(text).toContain('text[]');
+  });
+
+  it('casts an `in` list on a numeric custom field to numeric[]', () => {
+    const plan = buildListQuery(
+      { filter: 'cf.employee_count:in:50|100' },
+      spec,
+      undefined,
+    );
+    const { sql: text } = toSql(plan.where!);
+    expect(text).toContain('numeric[]');
   });
 });

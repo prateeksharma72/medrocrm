@@ -9,7 +9,7 @@ import {
 } from '../../../../shared-kernel/errors/problem.js';
 import type { Uuid } from '../../../../shared-kernel/ids/uuidv7.js';
 import { publish } from '../../../../shared-kernel/outbox/publish.js';
-import { AccountService } from '../../../account/index.js';
+import { AccountService, ContactService } from '../../../account/index.js';
 import { OpportunityService } from '../../../pipeline/index.js';
 import { fullNameOf } from '../domain/normalise.js';
 
@@ -60,6 +60,7 @@ export class ConversionService {
   constructor(
     private readonly db: TenantDb,
     private readonly accounts: AccountService,
+    private readonly contacts: ContactService,
     private readonly opportunities: OpportunityService,
     private readonly audit: AuditWriter,
   ) {}
@@ -99,7 +100,7 @@ export class ConversionService {
       const { accountId, created } = await this.resolveAccount(tx, input, lead);
 
       const contactName = fullNameOf(lead.first_name, lead.last_name);
-      const { contactId } = await this.accounts.createContactInTransaction(tx, {
+      const { contactId } = await this.contacts.createContactInTransaction(tx, {
         accountId,
         // A lead may legitimately have only a company. The contact still needs
         // a name, and the company is the most useful thing to show until

@@ -5,7 +5,7 @@ import { TenantDb } from '../../../shared-kernel/db/tenant-db.js';
 import { REDIS } from '../../../shared-kernel/di/tokens.js';
 import { AccessService } from '../../identity/index.js';
 import { AdminModule, CustomFieldService } from '../../admin/index.js';
-import { AccountModule, AccountService } from '../../account/index.js';
+import { AccountModule, AccountService, ContactService } from '../../account/index.js';
 import { OpportunityService, PipelineModule } from '../../pipeline/index.js';
 import { AssignmentService } from './service/assignment.service.js';
 import { BulkService } from './service/bulk.service.js';
@@ -89,14 +89,21 @@ import { LeadsController } from './http/leads.controller.js';
     },
     {
       provide: ConversionService,
-      inject: [TenantDb, AccountService, OpportunityService, AuditWriter],
+      inject: [
+        TenantDb,
+        AccountService,
+        ContactService,
+        OpportunityService,
+        AuditWriter,
+      ],
       useFactory: (
         db: TenantDb,
         accounts: AccountService,
+        contacts: ContactService,
         opportunities: OpportunityService,
         audit: AuditWriter,
       ): ConversionService =>
-        new ConversionService(db, accounts, opportunities, audit),
+        new ConversionService(db, accounts, contacts, opportunities, audit),
     },
     {
       provide: LeadListService,

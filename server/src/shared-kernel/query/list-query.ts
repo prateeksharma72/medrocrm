@@ -337,14 +337,20 @@ function resolveSortColumn(field: string, spec: ListQuerySpec): PgColumn {
 }
 
 function buildCondition(clause: FilterClause, spec: ListQuerySpec): SQL {
-  const target = clause.field.startsWith('cf.')
-    ? resolveCustomFieldTarget(clause.field.slice(3), spec)
-    : resolveColumnTarget(clause.field, spec);
+  if (clause.field.startsWith('cf.')) {
+    const key = clause.field.slice(3);
+    const target = resolveCustomFieldTarget(key, spec);
+    // The declared type, mapped to what PostgreSQL calls it, so `in` on a
+    // numeric custom field compares numbers rather than their spellings.
+    const declared = spec.customFieldTypes?.[key];
+    return applyOperator(clause, target, declared === 'boolean' ? 'boolean' : declared ?? 'text');
+  }
 
-  return applyOperator(clause, target);
+  const column = requireColumn(clause.field, spec);
+  return applyOperator(clause, sql`${column}`, column.getSQLType());
 }
 
-function resolveColumnTarget(field: string, spec: ListQuerySpec): SQL {
+function requireColumn(field: string, spec: ListQuerySpec): PgColumn {
   const column = spec.columns[field];
   if (!column) {
     throw new ValidationError([
@@ -355,7 +361,7 @@ function resolveColumnTarget(field: string, spec: ListQuerySpec): SQL {
       },
     ]);
   }
-  return sql`${column}`;
+  return column;
 }
 
 function resolveCustomFieldTarget(key: string, spec: ListQuerySpec): SQL {
@@ -405,7 +411,22 @@ function customFieldExpression(key: string, spec: ListQuerySpec): SQL {
   }
 }
 
-function applyOperator(clause: FilterClause, target: SQL): SQL {
+/**
+ * `columnType` is the SQL type of what is being compared, taken from the schema
+ * (or from a custom field's declaration) and never from the request.
+ *
+ * It exists for `in` and `nin`. Everything else can leave the bound value
+ * untyped and let PostgreSQL infer it from the column, but an array parameter
+ * arrives as `text[]`, and `uuid = ANY(text[])` is not an operator that exists —
+ * it fails with 42809. Filtering `owner_id:in:...` on any list in the system
+ * was therefore an error rather than a result, which is exactly the kind of
+ * defect one shared implementation is supposed to prevent.
+ */
+function applyOperator(
+  clause: FilterClause,
+  target: SQL,
+  columnType: string,
+): SQL {
   const { operator, value } = clause;
 
   switch (operator) {
@@ -442,12 +463,24 @@ function applyOperator(clause: FilterClause, target: SQL): SQL {
           },
         ]);
       }
-      // Bound as an array rather than interpolated one by one: the parameter
-      // count then does not grow with the list, so a 500-value filter is one
-      // placeholder instead of 500.
+      // `ARRAY[$1, $2, ...]::<type>[]`, built one placeholder per value.
+      //
+      // Two things this shape gets right that the obvious one does not. Passing
+      // the JS array straight into the template makes Drizzle expand it into a
+      // record — `(a, b)` — and `CAST(record AS uuid[])` is not a cast that
+      // exists (42846). And leaving the array untyped makes it `text[]`, so
+      // `uuid = ANY(text[])` fails as a missing operator (42809): `owner_id:in:`
+      // was an error on every list in the system rather than a result.
+      //
+      // The type comes from the schema via `getSQLType()`, never from the
+      // request, so interpolating it raw carries nothing a caller supplied.
+      const array = sql`ARRAY[${sql.join(
+        values.map((item) => sql`${item}`),
+        sql`, `,
+      )}]::${sql.raw(columnType)}[]`;
       return operator === 'in'
-        ? sql`${target} = ANY(${values})`
-        : sql`NOT (${target} = ANY(${values}))`;
+        ? sql`${target} = ANY(${array})`
+        : sql`NOT (${target} = ANY(${array}))`;
     }
   }
 }

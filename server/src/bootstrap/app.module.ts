@@ -13,6 +13,7 @@ import { PipelineModule } from '../modules/pipeline/index.js';
 import { readConfig } from './config.js';
 import { HealthController } from './health.controller.js';
 import { KernelModule } from './kernel.module.js';
+import { PortsModule } from './ports.module.js';
 
 /**
  * The composition root (TAD 2.12, ADR-01).
@@ -48,11 +49,15 @@ const bootConfig = readConfig();
       defaultTenantId: bootConfig.defaultTenantId,
     }),
     AdminModule,
-    // Account and pipeline before lead: conversion calls both, so their
-    // providers must exist when the lead module is constructed.
+    // Account before pipeline before lead. An opportunity belongs to an
+    // account and conversion calls both, so each module's providers exist
+    // before the module that depends on them is constructed.
     AccountModule,
     PipelineModule,
     LeadModule,
+    // Last: it binds ports the modules above declare (the Account 360 panels,
+    // the FR-04.9 task creator) and needs their providers to exist first.
+    PortsModule,
   ],
   controllers: [HealthController],
 })

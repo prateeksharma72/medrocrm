@@ -6,6 +6,7 @@ import { createPool } from '../../src/shared-kernel/db/pools.js';
 import { TenantDb } from '../../src/shared-kernel/db/tenant-db.js';
 import { newId, type Uuid } from '../../src/shared-kernel/ids/uuidv7.js';
 import { AccountService } from '../../src/modules/account/internal/service/account.service.js';
+import { ContactService } from '../../src/modules/account/internal/service/contact.service.js';
 import { OpportunityService } from '../../src/modules/pipeline/internal/service/opportunity.service.js';
 import { AccessService } from '../../src/modules/identity/internal/service/access.service.js';
 import { CustomFieldService } from '../../src/modules/admin/internal/service/custom-field.service.js';
@@ -66,6 +67,7 @@ export interface LeadHarness {
   readonly bulk: BulkService;
   readonly inbound: InboundService;
   readonly accounts: AccountService;
+  readonly contacts: ContactService;
   readonly access: AccessService;
   close(): Promise<void>;
 }
@@ -84,10 +86,11 @@ export function buildLeadHarness(): LeadHarness {
   const assignment = new AssignmentService(db, redis);
   const sla = new SlaService(db);
   const scoring = new ScoringService(db);
-  const accounts = new AccountService(db, audit);
-  const opportunities = new OpportunityService(db, audit);
   const access = new AccessService(db);
   const customFields = new CustomFieldService(db, audit);
+  const accounts = new AccountService(db, audit, access, customFields);
+  const contacts = new ContactService(db, audit, access, customFields, accounts);
+  const opportunities = new OpportunityService(db, audit, access, customFields);
 
   const leads = new LeadService(db, dedupe, assignment, sla, scoring, audit);
 
@@ -102,10 +105,11 @@ export function buildLeadHarness(): LeadHarness {
     sla,
     scoring,
     merges: new MergeService(db, audit),
-    conversions: new ConversionService(db, accounts, opportunities, audit),
+    conversions: new ConversionService(db, accounts, contacts, opportunities, audit),
     bulk: new BulkService(db, redis),
     inbound: new InboundService(db, leads),
     accounts,
+    contacts,
     access,
     async close() {
       await redis.quit();
@@ -128,7 +132,7 @@ export function leadInput(
     // Unique by default. A fixed address would make the SECOND test that used
     // the fixture hit the duplicate check and get a warning instead of a lead —
     // a test failure caused entirely by the fixture.
-    emails: [`priya@${newId().slice(0, 12)}.test`],
+    emails: [`priya@${newId().slice(-12)}.test`],
     sourceId: SOURCE.website,
     businessLine: 'services',
     territoryId: TERRITORY.india,

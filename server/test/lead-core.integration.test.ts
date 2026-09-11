@@ -651,7 +651,7 @@ describe.runIf(inject('containersAvailable'))('lead: core', () => {
       h.leads.create(
         leadInput({
           company,
-          emails: [`${company.toLowerCase().replace(/\W+/g, '')}@${newId().slice(0, 8)}.test`],
+          emails: [`${company.toLowerCase().replace(/\W+/g, '')}@${newId().slice(-8)}.test`],
           ...overrides,
         }),
         { createAnyway: true, canOverrideDuplicates: true },

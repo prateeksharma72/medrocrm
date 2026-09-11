@@ -7,7 +7,7 @@ end of every task, in the same commit as the work.
 for requirement status. This file covers the things that have no FR: the
 foundation, the decisions taken while building it, and what remains unproven.
 
-Last updated: 2026-09-11 — end of "FR-02, lead capture and management".
+Last updated: 2026-09-11 — end of "FR-03 and FR-04, accounts and pipeline".
 
 ---
 
@@ -17,20 +17,21 @@ Last updated: 2026-09-11 — end of "FR-02, lead capture and management".
 |---|---|
 | Monorepo scaffold | Done |
 | Shared kernel | Done — security principal, list query, custom fields, audit writer, business hours |
-| Migrations 0001–0009 | Done, apply cleanly to an empty database |
-| Nest bootstrap (web + worker) | Done, both roles boot; 61 routes mapped |
+| Migrations 0001–0011 | Done, apply cleanly to an empty database |
+| Nest bootstrap (web + worker) | Done, both roles boot; 103 routes mapped |
 | Module boundary enforcement | Done, failure demonstrated |
 | MVP scope | Recorded in CLAUDE.md as law; cut FRs marked `DEFERRED` |
 | `identity` (FR-01.1/.4/.5/.6) | Done |
 | `admin` (FR-12.4, FR-16.1 subset) | Done |
 | `lead` (FR-02) | Done for the MVP subset — see the index for the four `WIP` rows |
-| `account` / `contact` (FR-03.1/.2) | Thin — only what conversion writes |
-| `pipeline` (FR-04.1, FR-04.2 subset) | Configuration done; `opportunity` is the conversion subset |
+| `account` (FR-03) | Done for the MVP subset — 360 view, hierarchy, sharing, consent, subscriptions |
+| `pipeline` (FR-04, FR-09.5) | Done — board, gated stage moves, line items, forecast, quotas, handoff |
 | Other feature modules | Not started |
 | Web SPA | Empty scaffold |
 
-**Tests: 119 unit + 216 integration, all passing.** The 50k-lead performance
-test is part of the integration run, not a separate benchmark.
+**Tests: 155 unit + 307 integration, all passing.** The two performance tests
+(50k leads, 20k open deals) are part of the integration run, not separate
+benchmarks.
 
 ---
 
@@ -93,15 +94,80 @@ Routes (27 of the 61 the app maps): `/leads`, `/leads/:id`,
 `assignment-rules/simulate`. SLA policies have no admin route yet — they are
 seeded and read, not edited.
 
-### `account`, `contact`, `opportunity` — deliberately thin
+### `account` — FR-03
 
-FR-02.13 has to write somewhere. These tables exist with the columns conversion
-needs and nothing more; FR-03 and FR-04 extend them rather than rewrite them.
+Four services behind one public `index.ts`:
+
+- **`AccountService`** — the record, domains, the parent/child hierarchy with an
+  open-deal roll-up, territory, sharing and soft delete. A domain collision
+  comes back as a **merge suggestion** rather than a 409: FR-03.1 asks for one,
+  and the common legitimate case is a subsidiary or a rebrand. What is never
+  allowed is moving a domain off the account that already answers for it,
+  because that silently re-points every future conversion.
+- **`ContactService`** — contacts with an account (inline-creatable), buying
+  role, E.164 phones and tenant-unique channels, plus consent per channel with
+  its lawful basis and `assertContactable`, the FR-03.7 gate anything that sends
+  has to pass. It throws with the reason rather than returning a bare false.
+- **`SubscriptionService`** — MedroWorks subscriptions, the MRR formula, and the
+  daily renewal sweep that publishes `SubscriptionRenewalDue` 90 days out.
+- **`AccountViewService`** — the 360, assembled from panels that other modules
+  register.
+
+Routes: `/accounts`, `/accounts/:id` (`?view=full` for the 360),
+`/accounts/:id/{panels/:key,children,shares,engagements}`, `/contacts`,
+`/contacts/consent-report`, `/contacts/:id/{consent,contactable}`,
+`/contacts/roles`, `/subscriptions`, `/subscriptions/quote`.
+
+### `pipeline` — FR-04, FR-09.5
+
+- **`OpportunityService`** — the record, `amount_base` snapshotted with its FX
+  rate, the list, and the Stale Deals view measured against each stage's own
+  `stagnation_days` (14 services, 7 MedroWorks trial).
+- **`StageService`** — gated moves. A refusal carries the **whole** list of what
+  is missing: required fields and unticked exit-checklist items together. Every
+  move writes `opportunity_stage_history` with the hours spent in the stage it
+  left, and closing generates the FR-04.9 handoff summary.
+- **`LineItemService`** — FR-04.8. Adding a line item derives `amount` and sets
+  `amount_locked`, which is what `update` reads to refuse a manual amount;
+  removing the last one unlocks it.
+- **`BoardService`** — the Kanban board, every stage with its cards and totals.
+- **`ForecastService`** — weighted pipeline by month or quarter, commit versus
+  upside, and quota attainment with the manager roll-up.
+- **`CatalogService`** — the minimal `product` and `competitor` tables FR-04.8
+  and FR-04.5 need.
+
+Routes: `/opportunities` (+ `/stale`), `/opportunities/:id/{stage,
+stage-requirements,history,handoff,line-items}`, `/pipelines/:key/board`,
+`/forecast`, `/quotas` (+ `/attainment`), `/admin/pipeline/{products,
+competitors}`.
+
+### The two ports, and why they exist
+
+`account` needs opportunities for its 360 and its roll-up; `pipeline` needs
+contacts for its handoff. Left as direct imports that is a module cycle, and
+ADR-01's boundaries would have been enforced in one direction only.
+
+So the dependency runs **one way** — `pipeline` imports `account`, the way an
+opportunity carries an `account_id` — and the other direction is inverted
+through two ports bound in `bootstrap/ports.module.ts`:
+
+- **`ACCOUNT_PANELS`** (declared by `account`, implemented by `pipeline`) — the
+  360's opportunities tab and the open-deal roll-up. Day 4's `activity` module
+  registers a `timeline` provider into the same array and the 360 gains a tab
+  with no change to `account` at all.
+- **`TASK_CREATOR`** (declared by `pipeline`) — FR-04.9's onboarding tasks.
+  Tasks belong to `activity` (FR-05.4), so today the binding records the
+  requested set on the handoff summary and returns no ids. Deliberately not a
+  fake success: an invented task id would be a dangling reference the moment
+  real tasks exist.
 
 ### Database
 
-Nine migrations. This task added `lead_core` (the FR-02 tables, and the drop of
-`stub_lead`), `account_core`, `pipeline_opportunity` and `lead_seed`.
+Eleven migrations. This task added `account_full` (sharing, consent,
+subscriptions, engagements, opportunity contact roles) and
+`pipeline_opportunity_full` (line items, splits, stage history, quotas,
+competitors, products, the close-evidence constraints and the stage/pipeline
+trigger).
 
 ---
 
@@ -196,6 +262,42 @@ list:
 | FR-02.16 | A honeypot submission is accepted but never becomes a lead; per-form routing skips the assignment rules |
 | FR-01.4 | The IDOR tests now run against the **real** `lead` table — `stub_lead` is dropped |
 
+Added this task:
+
+| FR | What the tests pin down |
+|---|---|
+| FR-03.1 | A domain collision returns a merge suggestion; proceeding past it does not steal the domain from the account that already answers for it; `www.` and case fold to the same company; a cyclic hierarchy is refused |
+| FR-03.2 | A contact needs an account, or creates one inline; a phone is stored E.164 however it was typed; an address already on another contact is refused *naming it* |
+| FR-03.4 | A rep cannot read another team's account; a share makes it visible **without** making it writable, and it appears in the list query rather than only by id; a territory change is stamped |
+| FR-03.5 | Each pricing rule at its boundary — the floor, the break exactly at 150, the founding flat rate beating the floor; a second live subscription is refused; the renewal deal lands at Upcoming in the renewal pipeline |
+| FR-03.7 | Outreach is refused with **no basis recorded**, refused after unsubscribe, and allowed on the phone when only email was withdrawn |
+| FR-14.3 | The consent report carries channel, basis, source and timestamp per contact |
+| FR-04.1 | A move is refused with the *list* of missing items; a cross-pipeline stage is refused by the **database trigger**, not only the service |
+| FR-04.2 | `amount_base` is snapshotted with its rate; an unknown currency is refused rather than treated as INR; a probability override survives the next stage move |
+| FR-04.3 | Every stage appears, empty ones included; a rep sees neither another owner's card nor its value in the column total |
+| FR-04.4 | Stale at 14 days services / 7 days MedroWorks trial; an `ActivityLogged` event clears the flag |
+| FR-04.5 | Closed Won without evidence is refused by the service *and* by `chk_opp_won_evidence`; Closed Lost needs reason **and** competitor |
+| FR-04.8 | Line items derive the amount and lock manual editing; removing the last one unlocks it |
+| FR-04.9 | The handoff summary carries commercials, line items and contact roles; a MedroWorks win requests the three onboarding tasks, a services win requests none |
+| FR-09.5 | Attainment is closed-won against target; re-stating a quota corrects it rather than doubling it; a team quota rolls up its members |
+
+**The three the task named specifically.** The board plan has no sequential scan
+at 20k open deals; a cross-pipeline stage move is refused by the trigger; and a
+repeated `SubscriptionRenewalDue` does not create a second renewal deal — which
+matters because the sweep *deliberately* republishes every day inside the
+90-day window, so a worker outage is recoverable and the consumer's open-deal
+check is the only thing standing between that and duplicate deals.
+
+### FR-04.3 / NFR-01 — the Kanban board at 20k open deals
+
+```
+Board p95 179.8ms (median 97.3ms) over 10 samples at 20000 open deals
+Forecast 106.5ms at 20000 open deals
+```
+
+Budget is 2 s, and the timing is the less interesting half. The plan assertions
+are what caught a real defect — see below — and what will catch the next one.
+
 ### NFR-01 — the My Leads list at 50k leads
 
 `lead-performance.integration.test.ts` seeds 50 000 leads and measures:
@@ -216,103 +318,141 @@ reorders the index later.
 
 ## Decisions taken this task
 
-**The inbound payload commits before it is processed.** The obvious shape —
-land the event and process it in one transaction — loses the payload whenever
-processing fails, which is exactly when you need it. `receive` commits the raw
-body to `integration_inbound_event` and returns; `process` runs afterwards and
-records its own failure against that row. A failed webhook is therefore visible
-in the admin error list with the body that caused it, and retry is a real
-replay, not a guess.
+**The dependency between `account` and `pipeline` runs one way, and the other
+way is a port.** The natural direction is the one the data takes: an opportunity
+carries an `account_id`, an account carries nothing pointing back. So `pipeline`
+imports `account`, and the two things `account` needs from `pipeline` — the 360's
+opportunities tab and the hierarchy roll-up — arrive through
+`AccountPanelProvider`, which `account` declares and the composition root binds.
+The alternative was a module cycle that `eslint-plugin-boundaries` would have
+allowed (both sides import public barrels) and that nobody would have noticed
+until it had to be untangled.
 
-**Dedupe is one query, not four.** Four round trips would have been simpler to
-read, but the duplicate check sits on the create path of every capture channel.
-A single UNION over four strategies keeps it to one round trip and lets the
-strategies be ranked in SQL.
+**`opportunity_contact_role` belongs to `account`, per TAD 3.3.** It looks like
+a pipeline table and it is not: it answers "who at this company is on this deal",
+which is a contact question asked of a deal. `pipeline`'s handoff summary reads
+it through `ContactService.contactRolesFor` rather than joining to it.
 
-**Blocking and warning duplicates are different things.** An exact email or
-phone match blocks — it is the same person. A shared company domain does not:
-three people at one company are three leads, and blocking there would make the
-system unusable for exactly the accounts worth having. Domain and fuzzy matches
-come back as candidates with Merge / Create-anyway.
+**A stage must belong to its pipeline, and a trigger says so.** `stage_id` and
+`pipeline_id` are separate columns, so nothing in the schema stopped a Services
+deal sitting at a MedroWorks stage — a board query would simply have lost it. A
+composite foreign key would have needed a redundant unique index and would still
+not survive a stage being re-parented. The trigger states the rule once and
+enforces it on every write path, including a hand-run `UPDATE` in psql, which is
+exactly what the test asserts.
 
-**`dto/lead-status.contract.ts` exists because of a boundary rule.** The DTOs
-needed the status list, and importing it from `internal/domain` would have put a
-public file downstream of a private one. The contract lives in `dto/` and the
-domain imports it — the dependency points the way the boundary allows.
+**Close evidence is checked twice, on purpose.** The service returns a
+field-level list of what is missing (FR-04.5 needs that for the close dialog);
+`chk_opp_won_evidence` and `chk_opp_lost_competitor` refuse the row regardless.
+The service check is for the user; the constraint is for every path that is not
+the service.
 
-**Conversion calls `account` and `pipeline` through their public services, in
-one transaction.** ADR-03 says cross-module *writes* go through events, and an
-eventually-consistent conversion is indefensible: FR-02.13 promises the user a
-contact, an account and a deal when the button returns. The rule that survives
-is the one that matters — no module touches another's tables. `createInTransaction` methods take the caller's transaction, exactly as the audit writer
-does.
+**MRR is stored with the inputs that produced it.** FR-03.5 makes MRR a reported
+figure and FR-09.2 aggregates it, so a price change must not silently restate
+last quarter. The row keeps `mrr` and the `rate_per_employee` behind it —
+exactly as an opportunity keeps its `fx_rate`. The volume-break rate itself is
+an assumption and is recorded as open question Q10.
 
-**Scoring conditions are data, interpreted by an allow-list.** ADR-07. An
-unknown operator scores zero and is ignored rather than throwing, because a
-rule an admin typed wrongly must not take down lead creation.
+**The renewal sweep publishes; it does not create.** The renewal opportunity is
+`pipeline`'s row, so `account` may not write it (ADR-03). The sweep also
+republishes every day inside the 90-day window rather than only on the exact
+day: a worker that was down for two days would otherwise skip those renewals
+entirely, and a missed renewal is the failure FR-03.5 exists to prevent. The
+consumer's "skip if a renewal deal is already open" check is what makes the
+repetition harmless — and it cannot rely on `processed_event` alone, because
+each republished event legitimately has its own id.
 
----
+**Consent is current state plus the audit trail, not a second history table.**
+`contact_consent` holds one row per (contact, channel) with its lawful basis,
+source and timestamp; the change history is `audit_event`, which is append-only,
+has no UPDATE grant and already records before/after (FR-14.1). A second history
+table here would be evidence we then had to protect ourselves. The booleans on
+`contact` stay as a denormalised copy maintained in the same transaction,
+because every send decision and every list query reads them.
+
+**New audit verbs were mapped onto the existing vocabulary rather than added.**
+A share is a `permission` event; a consent change and a stage move are `update`s
+whose `after` carries the detail. FR-14.1's action list is closed, and a verb
+only one module understands is not a trail anyone can query.
 
 ## Bugs found and fixed this task
 
-All three were found by the new tests, not by review.
+1. **The board fetched every open deal in the pipeline.** The first version was
+   one pass with window functions, ranking cards per stage in the application.
+   At 20k open deals the planner correctly chose a sequential scan — the query
+   asked for every row — and 20k rows crossed the wire to render 50 cards a
+   column. Split into an aggregate for the totals and a `LATERAL` top-N per
+   stage for the cards, both now index-driven. **The timing test passed the
+   whole time**; only the plan assertion caught it, which is the argument for
+   writing plan assertions at all.
+2. **`in` / `nin` were broken on every non-text column, system-wide.** The
+   shared list DSL bound the value list straight into the template, which
+   Drizzle expands into a record — so `CAST(record AS uuid[])` (42846), and
+   without a cast `uuid = ANY(text[])` (42809). `owner_id:in:…`,
+   `stage_id:in:…`, any uuid or numeric or date filter on any list in the
+   system, was an error rather than a result. Now built as
+   `ARRAY[$1, $2]::<type>[]` with the type taken from the schema. Three unit
+   tests pin it.
+3. **The Stale Deals index could not serve its own query.** `idx_opp_stale` was
+   on `last_activity_at`, but the query orders by
+   `coalesce(last_activity_at, stage_entered_at)` — a deal nobody has touched
+   since it arrived has no last activity at all, and those are precisely the
+   ones the list exists to surface. Moved to an expression index on the
+   `coalesce`.
+4. **`uniqueDomain()` in the test fixture was not unique.** It used
+   `newId().slice(0, 12)`, and the first 12 characters of a UUIDv7 are its
+   millisecond timestamp — two calls in the same millisecond produced the same
+   "unique" value. It surfaced as an account created with no domain row, because
+   the insert hit `ON CONFLICT DO NOTHING`. Now takes the random tail. The lead
+   fixture had the same latent defect and was fixed with it.
 
-1. **`idx_lead_owner` could not supply the ordering.** It was
-   `(tenant_id, owner_id, status, created_at DESC)`, so a My Leads query that
-   does not filter on status had `status` between the equality columns and the
-   sort column and fell back to a seq scan. Split into `idx_lead_owner`
-   (no `status`) and `idx_lead_owner_status`. This is the defect the `EXPLAIN`
-   assertion now guards.
-2. **Unindexed referencing FK columns.** `lead.merged_into_id` and
-   `opportunity.converted_from_lead_id` were not indexed, and Postgres does not
-   index a referencing column automatically — so deleting a lead scanned every
-   row of both tables to check the constraint. Invisible at test scale,
-   fatal at 50k: the cleanup step timed out.
-3. **Keyset pagination crashed on the second page.** `buildListQuery` passed
-   the cursor string through Drizzle's `gt`/`lt`, which run it through the
-   column's mapper and called `.toISOString()` on a string. Rewritten as raw
-   SQL with an explicit `CAST(… AS <column type>)`. This was a shared-kernel
-   defect that every module would have inherited.
-
-Also worth recording: **score history needed an `id DESC` tiebreaker.**
-`now()` is transaction-start time, so two history rows written in one
-transaction share `created_at` and "the latest score" was ambiguous. UUIDv7
-being time-ordered makes `id` the correct tiebreaker.
-
----
+Three test-isolation defects were also fixed, all the same shape as the FR-02.7
+one: assertions that quietly assumed this suite was alone in the database. The
+fan-out test assumed an empty outbox (it now drains until its own row settles
+and compares deltas); the board tests asserted an exact stage count that the
+admin suite can legitimately change; and an RBAC manager-scope assertion listed
+every lead any other file had created. Each was a statement about the scheduler
+rather than about the thing under test.
 
 ## Known gaps
 
-- **No OpenAPI document.** Unchanged, and now blocking more: 61 routes exist
-  and `packages/api-client` still has nothing to generate from. This is the
-  next infrastructure item.
-- **Zod schemas are still not in `packages/shared`.** The lead DTOs live in
-  `lead/dto`, so the "one definition, two consumers" rule holds on the server
-  only.
-- **`SlaBreached` has no consumer.** It is published and tested; nothing
-  escalates to a manager until FR-08 exists. This is why FR-02.8 is `WIP`.
-- **`EngagementRecorded` is a consumer-side stub.** Scoring reacts to it
-  correctly, but no module publishes one yet — activities (FR-05) will.
-- **No mail adapter.** Still true, and now it also means an inbound lead's
-  owner is never notified.
-- **CSV import is not built.** Day 5. The `receive` / `process` seam it plugs
-  into is.
-- **No CI run yet.** `infra/github-actions/ci.yml` exists but has never
-  executed. The integration suite is now ~4 minutes with the 50k seed, which
-  is worth knowing before it runs on every push.
-
----
+- **No OpenAPI document.** 103 routes now, and `packages/api-client` still has
+  nothing to generate from. This is the largest piece of infrastructure debt and
+  it grows with every route.
+- **Zod schemas are still not in `packages/shared`.** Account, contact and
+  opportunity DTOs live in their modules' `dto/`, so "one definition, two
+  consumers" holds on the server only.
+- **`TASK_CREATOR` has no real implementation.** A MedroWorks win records the
+  onboarding tasks it wants on the handoff summary and creates none. Day 4.
+- **The 360 has three empty tabs by design** — timeline, quotes, documents —
+  waiting on FR-05, FR-07 and FR-15. Each is one provider registration away.
+- **`SlaBreached` still has no consumer**, and `EngagementRecorded` still has no
+  producer. Both wait on FR-08 and FR-05 respectively.
+- **Deal splits are a table with no behaviour** (FR-04.7, P1).
+- **No mail adapter**, so nothing notifies an owner about a renewal deal that
+  has just appeared in their pipeline.
+- **No CI run yet.** The integration suite is now ~4 minutes with two
+  performance seeds (50k leads, 20k deals), which is worth knowing before it
+  runs on every push — the two perf files are the obvious candidates for a
+  nightly job rather than a per-PR one.
 
 ## Next task
 
-**FR-05 — activities, tasks and follow-ups**, because three things already
-built are waiting on it:
+**FR-05 — activities, tasks and follow-ups.** Five things already built are
+waiting on it, which is more than were waiting before:
 
-1. `ActivityLogged` is what clears an SLA timer (FR-02.8). The clearing path is
-   tested through a direct call; it has never been driven by a real event.
-2. `EngagementRecorded` feeds the engagement half of the score (FR-02.9).
-3. Merge re-parents child rows by UPDATE and has nowhere to move activities and
-   tasks to yet.
+1. `ActivityLogged` clears an SLA timer (FR-02.8), stamps
+   `account.last_activity_at` (FR-03.3) and clears the deal stagnation flag
+   (FR-04.4). All three handlers exist and are tested by driving the event by
+   hand; none has ever been driven by a real activity.
+2. `TASK_CREATOR` binds to the real task service, and FR-04.9's onboarding set
+   stops being a record of intent.
+3. The 360's timeline tab registers as an `AccountPanelProvider`.
+4. Merge re-parents activities and tasks by UPDATE and still has nowhere to move
+   them to.
+5. `EngagementRecorded` gets a producer, so the engagement half of the lead
+   score (FR-02.9) starts moving on its own.
 
-After that, FR-04.2 proper — the opportunity board — which turns the conversion
-subset into the real deal record.
+After that, FR-06 sequences — which is the first real caller of
+`ContactService.assertContactable`, and therefore the first time FR-03.7's gate
+is enforced on a live send path rather than in a test.

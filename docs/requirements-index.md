@@ -94,42 +94,77 @@ materialises membership.
 and per-form source and owner routing, is built and is what FR-02.2's webhook
 authenticates against. The embeddable builder UI is not built.
 
-**FR-03.1 / FR-03.2 / FR-04.2 are `WIP`.** FR-02.13 has to write somewhere, so
-`account`, `account_domain`, `contact`, `contact_email`, `contact_phone` and
-`opportunity` exist with the columns conversion needs, created only through those
-modules' public services. Hierarchy, health, the 360 view, consent flags, line
-items and forecast roll-ups are untouched.
+**FR-03 and FR-04 are built.** The thin slices FR-02.13 needed became full
+modules; see the notes under each section.
 
 ## FR-03 Contacts and Accounts
 
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
-| FR-03.1 | Account record with hierarchy, domains, type, territory, health | P0 | WIP |
-| FR-03.2 | Contact record with buying role, multiple emails/phones, consent flags | P0 | WIP |
-| FR-03.3 | Account 360 view — contacts, opportunities, timeline, emails, quotes, subscriptions, documents | P0 | TODO |
-| FR-03.4 | Account ownership, team access and territory (India / UAE / US / Other) | P0 | TODO |
-| FR-03.5 | MedroWorks subscription panel; MRR computation; renewal pipeline 90 days prior | P0 | TODO |
-| FR-03.6 | Engagement/project panel for services accounts, case-study consent | P1 | TODO |
-| FR-03.7 | Consent and communication preferences with DPDP/GDPR basis and unsubscribe handling | P0 | TODO |
+| FR-03.1 | Account record with hierarchy, domains, type, territory, health | P0 | DONE |
+| FR-03.2 | Contact record with buying role, multiple emails/phones, consent flags | P0 | DONE |
+| FR-03.3 | Account 360 view — contacts, opportunities, timeline, emails, quotes, subscriptions, documents | P0 | WIP |
+| FR-03.4 | Account ownership, team access and territory (India / UAE / US / Other) | P0 | DONE |
+| FR-03.5 | MedroWorks subscription panel; MRR computation; renewal pipeline 90 days prior | P0 | DONE |
+| FR-03.6 | Engagement/project panel for services accounts, case-study consent | P1 | WIP |
+| FR-03.7 | Consent and communication preferences with DPDP/GDPR basis and unsubscribe handling | P0 | DONE |
 | FR-03.8 | Relationship map — contact-to-contact reporting lines and influence | P2 | TODO |
+
+**FR-03.3 is `WIP`.** Contacts, opportunities (open and closed, across
+pipelines), the subscription panel and engagements are built and load in
+parallel behind one ACL check. The activity timeline, emails, quotes and
+documents belong to FR-05, FR-06, FR-07 and FR-15 and have nothing to read yet —
+each arrives as an `AccountPanelProvider` registered in the composition root,
+which is additive: the account module does not change when a tab appears.
+
+**FR-03.6 is `WIP`.** `engagement` exists with the case-study consent flag
+FR-03.6 names, and the 360 renders it. The project detail the rest of the
+requirement describes is P1 and not built.
 
 ## FR-04 Pipelines and Opportunities
 
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
-| FR-04.1 | Multiple pipelines with configurable stages, order, probability, required fields, exit checklists | P0 | WIP |
-| FR-04.2 | Opportunity record with multi-currency, INR base conversion, forecast category | P0 | WIP |
-| FR-04.3 | Kanban board and list view with drag-and-drop, inline edit, filters | P0 | TODO |
-| FR-04.4 | Deal ageing and stagnation flags against stage benchmarks | P0 | TODO |
-| FR-04.5 | Closed Lost requires reason + competitor; Closed Won requires signed doc or PO number | P0 | TODO |
-| FR-04.6 | Weighted pipeline and forecast views; commit vs upside; quota tracking | P0 | TODO |
+| FR-04.1 | Multiple pipelines with configurable stages, order, probability, required fields, exit checklists | P0 | DONE |
+| FR-04.2 | Opportunity record with multi-currency, INR base conversion, forecast category | P0 | DONE |
+| FR-04.3 | Kanban board and list view with drag-and-drop, inline edit, filters | P0 | DONE |
+| FR-04.4 | Deal ageing and stagnation flags against stage benchmarks | P0 | DONE |
+| FR-04.5 | Closed Lost requires reason + competitor; Closed Won requires signed doc or PO number | P0 | DONE |
+| FR-04.6 | Weighted pipeline and forecast views; commit vs upside; quota tracking | P0 | DONE |
 | FR-04.7 | Deal splits and team selling credit | P1 | TODO |
-| FR-04.8 | Line items from price book; amount derives from line items when present | P0 | TODO |
-| FR-04.9 | Closed Won handoff summary + onboarding task template | P0 | TODO |
+| FR-04.8 | Line items from price book; amount derives from line items when present | P0 | DONE |
+| FR-04.9 | Closed Won handoff summary + onboarding task template | P0 | WIP |
 | FR-04.10 | GeM tender tracking (tender ID, bid due, EMD, L1 risk, outcome) | P1 | TODO |
 | FR-04.11 | Deal risk score and AI-suggested next action | P1 | DEFERRED |
 
-**FR-04.1 is `WIP`.** Pipelines and stages are built, seeded with the three FRD defaults and covered by tests, and `required_fields`/`checklist` are stored per stage. The row closes when FR-04.2 lands `opportunity` and a stage move is actually *blocked* by unmet exit criteria — today nothing can move, so nothing can be refused.
+**FR-04.1 is `DONE`.** A stage move is refused with the full list of what is
+missing — required fields and unticked exit-checklist items together, never the
+first problem found. A stage belonging to another pipeline is refused by a
+database trigger rather than only by the service, so the invariant survives a
+hand-run UPDATE.
+
+**FR-04.3 is `DONE` on the server.** `/pipelines/:key/board` returns every stage
+with its cards, per-stage totals and weighted totals, filtered by owner, line,
+territory and value; `/opportunities/:id/stage` is the drag, and
+`/opportunities/:id/stage-requirements` is what lets a card say why it cannot
+move before one is attempted. The board UI itself is the SPA's, which is an
+empty scaffold.
+
+**FR-04.6 is `DONE` as the MVP defines it** — live weighted pipeline by month or
+quarter, commit versus upside by forecast category, filtered by owner and
+pipeline. FR-09.4's snapshots are cut, so there is nothing historical to compare
+against; the MVP note under FR-09 says so.
+
+**FR-04.7 is `TODO` with its table already built.** `opportunity_split` exists
+because the handoff summary and the forecast both had to decide whether to read
+it, and adding it later would have meant revisiting both. Nothing writes it yet.
+
+**FR-04.9 is `WIP`.** The handoff summary is generated at Closed Won and stored
+on the deal — scope, commercials, line items, contacts and their roles — and a
+MedroWorks win requests the three-task onboarding set through a `TaskCreator`
+port. `activity` (FR-05.4) binds that port on Day 4; until it does the requested
+set is recorded on the summary, so nothing is lost and no task rows are
+fabricated.
 
 ## FR-05 Activities, Tasks and Calendar
 
@@ -190,7 +225,7 @@ items and forecast roll-ups are untouched.
 | FR-09.2 | Standard report suite with date/owner/pipeline/territory/source filters and CSV/XLSX export | P0 | TODO |
 | FR-09.3 | Custom report builder with save, share and scheduled email delivery | P1 | DEFERRED |
 | FR-09.4 | Weekly automatic forecast snapshots for accuracy tracking | P0 | DEFERRED |
-| FR-09.5 | Targets/quotas per rep, team and period with attainment tracking | P0 | TODO |
+| FR-09.5 | Targets/quotas per rep, team and period with attainment tracking | P0 | DONE |
 | FR-09.6 | Data warehouse export / BI connector | P2 | DEFERRED |
 
 **MVP note.** FR-09.6 and FR-09.3 are cut, and FR-09.4 with them, so FR-04.6 and FR-09.5 close on live weighted pipeline and attainment only — there is no historical snapshot to compare against until FR-09.4 is scheduled.
@@ -260,7 +295,7 @@ Per-system delivery (FRD FR-10 table):
 |---|---|---|---|
 | FR-14.1 | Immutable audit log with before/after, user, IP, timestamp; 3-year retention; searchable | P0 | WIP |
 | FR-14.2 | Field history on key fields visible on the record | P0 | TODO |
-| FR-14.3 | Consent records and lawful-basis tracking (DPDP, GDPR, UAE PDPL) | P0 | TODO |
+| FR-14.3 | Consent records and lawful-basis tracking (DPDP, GDPR, UAE PDPL) | P0 | DONE |
 
 **FR-14.1 is `WIP`.** Writes are done: every mutation in `identity`, `admin` and `pipeline` writes an `audit_event` in the same transaction as the change, with before/after and the actor, and `crm_app` holds no UPDATE or DELETE grant (proved by the tenancy suite). The row closes when the audit module adds the searchable/exportable admin view and the 3-year retention job.
 
@@ -324,3 +359,12 @@ These gate the requirements next to them. Chase the owner before starting that w
 | Q7 | Is US a separate territory with its own SLA/business hours? | Shami | FR-02.8, FR-03.4 |
 | Q8 | Partner-track deals: distinct pipeline or deal-type flag? | Shami | FR-04.1 defaults |
 | Q9 | Quota structure per rep (revenue vs meetings for SDRs) | Shami | FR-09.5 |
+| Q10 | **MedroWorks per-employee rate above the 150-employee volume break** | Shami | FR-03.5 |
+
+**Q10 blocks nothing but is currently guessed.** FR-03.5 gives ₹199 per employee,
+a ₹4,999 floor, a ₹2,999 founding-partner flat rate and "a volume break at 150
+employees" — but not the broken rate. `PRICING.VOLUME_BREAK_RATE` in
+`modules/account/internal/domain/pricing.ts` assumes **₹149**, which is the one
+line to change when the real number arrives. Every subscription stores the rate
+that produced its MRR, so a correction changes future rows without restating
+past ones.

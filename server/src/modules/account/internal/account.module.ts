@@ -1,23 +1,111 @@
 import { Module } from '@nestjs/common';
+import type { Redis } from 'ioredis';
 import { AuditWriter } from '../../../shared-kernel/audit/audit.writer.js';
 import { TenantDb } from '../../../shared-kernel/db/tenant-db.js';
+import { REDIS } from '../../../shared-kernel/di/tokens.js';
+import { AccessService } from '../../identity/index.js';
+import { AdminModule, CustomFieldService } from '../../admin/index.js';
+import { AccountsController } from './http/accounts.controller.js';
+import { ContactsController } from './http/contacts.controller.js';
+import { SubscriptionsController } from './http/subscriptions.controller.js';
+import { AccountEventHandlers } from './jobs/account.handlers.js';
+import { AccountJobs } from './jobs/account.jobs.js';
 import { AccountService } from './service/account.service.js';
+import { AccountViewService } from './service/account-view.service.js';
+import { ContactService } from './service/contact.service.js';
+import { SubscriptionService } from './service/subscription.service.js';
+import { ACCOUNT_PANELS } from '../dto/account-panels.contract.js';
 
 /**
- * Wiring for `account` (FR-03), minimal.
+ * Wiring for `account` (FR-03).
  *
- * `AccountService` is exported because FR-02.13 conversion has to create an
- * account and a contact, and `lead` may not write these tables (ADR-03).
+ * Every dependency names its token explicitly: `tsx` compiles with esbuild,
+ * which does not implement `emitDecoratorMetadata`, so a type-only constructor
+ * parameter resolves to `undefined` in development.
+ *
+ * `ACCOUNT_PANELS` is not provided here. The 360 view's opportunity, timeline
+ * and quote tabs come from other modules, and binding them in the composition
+ * root is what keeps the dependency pointing one way — `pipeline` knows about
+ * `account`, not the reverse. `AccountViewService` injects the token
+ * `@Optional()`, so a build without any provider still serves the view.
  */
 @Module({
+  imports: [AdminModule],
+  controllers: [AccountsController, ContactsController, SubscriptionsController],
   providers: [
     {
       provide: AccountService,
-      inject: [TenantDb, AuditWriter],
-      useFactory: (db: TenantDb, audit: AuditWriter): AccountService =>
-        new AccountService(db, audit),
+      inject: [TenantDb, AuditWriter, AccessService, CustomFieldService],
+      useFactory: (
+        db: TenantDb,
+        audit: AuditWriter,
+        access: AccessService,
+        customFields: CustomFieldService,
+      ): AccountService => new AccountService(db, audit, access, customFields),
+    },
+    {
+      provide: ContactService,
+      inject: [
+        TenantDb,
+        AuditWriter,
+        AccessService,
+        CustomFieldService,
+        AccountService,
+      ],
+      useFactory: (
+        db: TenantDb,
+        audit: AuditWriter,
+        access: AccessService,
+        customFields: CustomFieldService,
+        accounts: AccountService,
+      ): ContactService =>
+        new ContactService(db, audit, access, customFields, accounts),
+    },
+    {
+      provide: SubscriptionService,
+      inject: [TenantDb, AuditWriter, AccessService],
+      useFactory: (
+        db: TenantDb,
+        audit: AuditWriter,
+        access: AccessService,
+      ): SubscriptionService => new SubscriptionService(db, audit, access),
+    },
+    {
+      provide: AccountViewService,
+      inject: [
+        AccountService,
+        ContactService,
+        SubscriptionService,
+        AccessService,
+        { token: ACCOUNT_PANELS, optional: true },
+      ],
+      useFactory: (
+        accounts: AccountService,
+        contacts: ContactService,
+        subscriptions: SubscriptionService,
+        access: AccessService,
+        panels?: never[],
+      ): AccountViewService =>
+        new AccountViewService(accounts, contacts, subscriptions, access, panels),
+    },
+    { provide: AccountEventHandlers, useFactory: () => new AccountEventHandlers() },
+    {
+      provide: AccountJobs,
+      inject: [TenantDb, REDIS, SubscriptionService],
+      useFactory: (
+        db: TenantDb,
+        redis: Redis,
+        subscriptions: SubscriptionService,
+      ): AccountJobs => new AccountJobs(db, redis, subscriptions),
     },
   ],
-  exports: [AccountService],
+  exports: [
+    AccountService,
+    ContactService,
+    SubscriptionService,
+    AccountViewService,
+    AccountEventHandlers,
+    AccountJobs,
+  ],
 })
 export class AccountModule {}

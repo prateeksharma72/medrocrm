@@ -120,26 +120,52 @@ describe.runIf(inject('containersAvailable'))(
     );
 
     // Nothing is queued until the relay runs — the publish is only a row.
+    //
+    // Depths and counts are compared as DELTAS. The outbox is one table shared
+    // by every suite in the run, so "the queue is empty" and "the relay moved
+    // exactly one row" are statements about the scheduler, not about fan-out.
+    // What fan-out means is that THIS event reached both groups and neither
+    // enqueue failed.
     const before = await queueDepth([leadGroup, auditGroup]);
-    expect(before).toEqual({ 'cg-lead': 0, 'cg-audit': 0 });
+    const enqueuedBefore = relay.metrics.jobsEnqueued;
 
-    const relayed = await relay.drainOnce();
-    expect(relayed).toBe(1);
+    // Drain until THIS row is settled, rather than once.
+    //
+    // The outbox is one table shared by every suite in the run and the relay
+    // claims oldest-first in batches of 200, so a single drain may never reach
+    // a row published a moment ago. Looping is what the real relay does anyway;
+    // the bound is only so a broken relay fails the test instead of hanging.
+    let relayed = 0;
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      if ((await outboxRow(event.id)).status !== 'pending') break;
+      relayed += await relay.drainOnce();
+    }
+    expect(relayed).toBeGreaterThanOrEqual(1);
     // No enqueue failure. Worth asserting explicitly: a relay that cannot build
     // a legal BullMQ job id parks every row as failed while still reporting a
     // batch, and the queue path is dead without anything else looking wrong.
     expect(relay.metrics.failures).toBe(0);
-    expect(relay.metrics.jobsEnqueued).toBe(2);
+    // Exactly two jobs: one per group subscribed to THIS event type. The batch
+    // may have carried other suites' rows, but this registry knows only
+    // TEST_EVENT, so every other row fans out to nobody and contributes
+    // nothing — which is itself the "no subscribers" behaviour the next test
+    // covers.
+    expect(relay.metrics.jobsEnqueued - enqueuedBefore).toBe(2);
 
     const after = await queueDepth([leadGroup, auditGroup]);
-    expect(after).toEqual({ 'cg-lead': 1, 'cg-audit': 1 });
+    expect(after['cg-lead']! - before['cg-lead']!).toBe(1);
+    expect(after['cg-audit']! - before['cg-audit']!).toBe(1);
 
     // The row is settled, so the next poll does not re-enqueue it.
     const row = await outboxRow(event.id);
     expect(row.status).toBe('published');
     expect(row.published_at).not.toBeNull();
 
-    expect(await relay.drainOnce()).toBe(0);
+    // The settled row is not picked up again. Asserting "the next drain moves
+    // nothing" would again assume this suite is alone in the database; what
+    // matters is that THIS row is not relayed twice.
+    await relay.drainOnce();
+    expect((await outboxRow(event.id)).status).toBe('published');
   });
 
   it('marks an event with no subscribers published rather than retrying forever', async () => {
