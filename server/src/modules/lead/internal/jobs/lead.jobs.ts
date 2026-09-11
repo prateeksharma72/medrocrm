@@ -5,6 +5,10 @@ import { DomainEventType } from '@medro/shared';
 import { AuditWriter } from '../../../../shared-kernel/audit/audit.writer.js';
 import { TenantDb } from '../../../../shared-kernel/db/tenant-db.js';
 import { REDIS } from '../../../../shared-kernel/di/tokens.js';
+import {
+  TenantDirectory,
+  TENANT_DIRECTORY,
+} from '../../../../shared-kernel/tenant/tenant-directory.js';
 import { newId, type Uuid } from '../../../../shared-kernel/ids/uuidv7.js';
 import { publish } from '../../../../shared-kernel/outbox/publish.js';
 import { runAsSystem } from '../../../../shared-kernel/tenant/tenant-context.js';
@@ -47,6 +51,7 @@ export class LeadJobs {
     private readonly leads: LeadService,
     private readonly bulk: BulkService,
     private readonly audit: AuditWriter,
+    @Inject(TENANT_DIRECTORY) private readonly tenants: TenantDirectory,
   ) {}
 
   /** Called by the worker role at boot. */
@@ -107,14 +112,16 @@ export class LeadJobs {
     const worker = new Worker(
       SLA_SWEEP_QUEUE,
       async () => {
-        const due = await this.sla.dueTimers();
+        let due: Awaited<ReturnType<SlaService['dueTimers']>> = [];
 
-        for (const timer of due) {
-          await runAsSystem(
-            timer.tenantId as Uuid,
-            'lead.slaSweep',
-            newId(),
-            async () => {
+        // A scope per tenant, then an ordinary query. Reading across tenants
+        // first returned nothing — RLS matches no rows outside a scope — which
+        // is why no SLA breach ever fired before this was fixed.
+        for (const tenantId of this.tenants.all()) {
+          await runAsSystem(tenantId, 'lead.slaSweep', newId(), async () => {
+            due = await this.sla.dueTimers();
+
+            for (const timer of due) {
               await this.db.transaction('lead.slaFire', async (tx) => {
                 // `markFired` is the idempotency guard: a timer already fired
                 // or cancelled returns false and nothing else happens. That is
@@ -156,8 +163,8 @@ export class LeadJobs {
                   payload: { leadId: timer.leadId, kind: 'breach' },
                 });
               });
-            },
-          );
+            }
+          });
         }
 
         return { fired: due.length };
@@ -177,34 +184,34 @@ export class LeadJobs {
     const worker = new Worker(
       NURTURE_QUEUE,
       async () => {
-        const due = await this.db.unsafeCrossTenant(
-          'The nurture sweep reopens leads across every tenant; each is then ' +
-            'reopened inside its own tenant scope.',
-          async (client) =>
-            client.query<{ id: string; tenant_id: string }>(
-              `SELECT id, tenant_id FROM lead
-                WHERE status = 'nurture'
-                  AND nurture_until <= current_date
-                  AND deleted_at IS NULL
-                LIMIT 1000`,
-            ),
-        );
+        let reopened = 0;
 
-        for (const row of due.rows) {
-          await runAsSystem(
-            row.tenant_id as Uuid,
-            'lead.nurtureReopen',
-            newId(),
-            async () => {
+        // A scope per tenant, then an ordinary query. The cross-tenant read
+        // this replaced saw nothing: RLS matches no rows outside a scope, so no
+        // nurtured lead has ever reopened on its date.
+        for (const tenantId of this.tenants.all()) {
+          await runAsSystem(tenantId, 'lead.nurtureReopen', newId(), async () => {
+            const due = await this.db.read('lead.nurtureDue', async ({ client }) =>
+              client.query<{ id: string }>(
+                `SELECT id FROM lead
+                  WHERE status = 'nurture'
+                    AND nurture_until <= current_date
+                    AND deleted_at IS NULL
+                  LIMIT 1000`,
+              ),
+            );
+
+            for (const row of due.rows) {
               // Through the service, so the transition is validated by the same
               // state machine a human edit goes through — and so the audit
               // entry and the LeadStatusChanged event are written the same way.
               await this.leads.changeStatus(row.id, 'new');
-            },
-          );
+              reopened += 1;
+            }
+          });
         }
 
-        return { reopened: due.rows.length };
+        return { reopened };
       },
       { connection: this.redis.duplicate(), concurrency: 1 },
     );

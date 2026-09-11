@@ -253,23 +253,28 @@ export class SlaService {
   async dueTimers(limit = 200): Promise<
     Array<{ id: string; leadId: string; kind: string; tenantId: string }>
   > {
-    const result = await this.db.unsafeCrossTenant(
-      'The SLA scheduler sweeps every tenant; each fired timer is then ' +
-        'processed inside its own tenant scope.',
-      async (client) =>
-        client.query<{
-          id: string;
-          lead_id: string;
-          kind: string;
-          tenant_id: string;
-        }>(
-          `SELECT id, lead_id, kind, tenant_id
-             FROM sla_timer
-            WHERE fired_at IS NULL AND cancelled_at IS NULL AND fire_at <= now()
-            ORDER BY fire_at ASC
-            LIMIT $1`,
-          [limit],
-        ),
+    // Inside the CURRENT tenant scope, not across tenants.
+    //
+    // This used to be an `unsafeCrossTenant` read, and it returned nothing
+    // every single time: `sla_timer` is FORCE RLS on `app.tenant_id`, and
+    // outside a scope that policy evaluates to NULL — so `crm_app` sees zero
+    // rows with no error. No SLA breach has ever fired in this system. The
+    // sweep now opens a scope per tenant (see `TenantDirectory`) and this reads
+    // through the same RLS path a request does.
+    const result = await this.db.read('sla.dueTimers', async ({ client }) =>
+      client.query<{
+        id: string;
+        lead_id: string;
+        kind: string;
+        tenant_id: string;
+      }>(
+        `SELECT id, lead_id, kind, tenant_id
+           FROM sla_timer
+          WHERE fired_at IS NULL AND cancelled_at IS NULL AND fire_at <= now()
+          ORDER BY fire_at ASC
+          LIMIT $1`,
+        [limit],
+      ),
     );
 
     return result.rows.map((row) => ({

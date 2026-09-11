@@ -4,59 +4,56 @@ import {
   type AccountPanelProvider,
 } from '../modules/account/index.js';
 import {
+  ActivityModule,
+  ActivityTaskCreator,
+  TimelineAccountPanel,
+} from '../modules/activity/index.js';
+import {
   OpportunityAccountPanel,
   PipelineModule,
   TASK_CREATOR,
   type TaskCreator,
-  type TaskRequest,
 } from '../modules/pipeline/index.js';
 
 /**
- * Where the cross-module ports get bound (TAD 2.12).
+ * Where the cross-module ports and the provider adapters get bound (TAD 2.12,
+ * ADR-06).
  *
- * Two modules declare a port they cannot implement themselves, and this is the
- * only place that knows who fills it:
+ * Two bindings, and both are the interesting kind: each was declared on Day 3
+ * against a module that did not exist yet, and neither declaring module changes
+ * at all today to pick up an implementation.
  *
- *   **`ACCOUNT_PANELS`** — the Account 360's tabs (FR-03.3). `account` may not
- *   read `opportunity`, so `pipeline` implements the provider and it is
- *   registered here. Day 4's `activity` module adds a `timeline` provider to
- *   the same array and the 360 gains a tab with no change to `account`.
+ *   **`ACCOUNT_PANELS`** — the Account 360's tabs (FR-03.3). `pipeline`
+ *   contributed the opportunities tab in week one; `activity` adds the timeline
+ *   now, as one more entry in the array.
  *
- *   **`TASK_CREATOR`** — the FR-04.9 onboarding tasks a Closed Won MedroWorks
- *   deal creates. Tasks belong to `activity` (FR-05.4), which does not exist
- *   yet, so the binding below records the request instead of creating one.
+ *   **`TASK_CREATOR`** — FR-04.9's onboarding tasks. Until today this was a
+ *   recorder that returned no ids and a MedroWorks win listed the tasks it
+ *   wanted without creating any. It now points at `activity`, and the close
+ *   path is unchanged.
  *
- * `@Global()` because these are wiring, not behaviour: the alternative is every
- * feature module importing this one, which would invert the dependency it
- * exists to keep straight.
+ * The ADR-06 provider adapters are bound in `AdaptersModule` instead, because
+ * `ActivityModule` consumes one of them and this module imports
+ * `ActivityModule` — a module cannot both import a module and supply what that
+ * module needs to construct itself.
  */
-
-/**
- * The stand-in `TaskCreator` until `activity` lands (FR-05.4).
- *
- * It returns no ids, which is honest — nothing was created — and the handoff
- * summary records the requested set either way, so the work is visible to
- * whoever opens the deal in the meantime. Deliberately not a silent success:
- * a fake id would be a dangling reference the moment real tasks exist.
- */
-class UnimplementedTaskCreator implements TaskCreator {
-  async createTasks(tasks: readonly TaskRequest[]): Promise<readonly string[]> {
-    return tasks.map(() => '');
-  }
-}
-
 @Global()
 @Module({
-  imports: [PipelineModule],
+  imports: [PipelineModule, ActivityModule],
   providers: [
     {
       provide: ACCOUNT_PANELS,
-      inject: [OpportunityAccountPanel],
+      inject: [OpportunityAccountPanel, TimelineAccountPanel],
       useFactory: (
         opportunities: OpportunityAccountPanel,
-      ): AccountPanelProvider[] => [opportunities],
+        timeline: TimelineAccountPanel,
+      ): AccountPanelProvider[] => [opportunities, timeline],
     },
-    { provide: TASK_CREATOR, useClass: UnimplementedTaskCreator },
+    {
+      provide: TASK_CREATOR,
+      inject: [ActivityTaskCreator],
+      useFactory: (tasks: ActivityTaskCreator): TaskCreator => tasks,
+    },
   ],
   exports: [ACCOUNT_PANELS, TASK_CREATOR],
 })

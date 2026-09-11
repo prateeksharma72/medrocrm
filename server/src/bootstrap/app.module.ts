@@ -6,12 +6,17 @@ import {
 import { TenantDb } from '../shared-kernel/db/tenant-db.js';
 import { RELAY_DB } from '../shared-kernel/di/tokens.js';
 import { AccountModule } from '../modules/account/index.js';
+import { ActivityModule } from '../modules/activity/index.js';
 import { AdminModule } from '../modules/admin/index.js';
+import { AuditModule } from '../modules/audit/index.js';
+import { AutomationModule } from '../modules/automation/index.js';
 import { LeadModule } from '../modules/lead/index.js';
 import { IdentityModule } from '../modules/identity/index.js';
+import { NotificationModule } from '../modules/notification/index.js';
 import { PipelineModule } from '../modules/pipeline/index.js';
 import { readConfig } from './config.js';
 import { HealthController } from './health.controller.js';
+import { AdaptersModule } from './adapters.module.js';
 import { KernelModule } from './kernel.module.js';
 import { PortsModule } from './ports.module.js';
 
@@ -49,14 +54,23 @@ const bootConfig = readConfig();
       defaultTenantId: bootConfig.defaultTenantId,
     }),
     AdminModule,
+    // The ADR-06 adapters come before the modules that consume them: activity
+    // needs object storage to construct its attachment service.
+    AdaptersModule,
     // Account before pipeline before lead. An opportunity belongs to an
     // account and conversion calls both, so each module's providers exist
     // before the module that depends on them is constructed.
     AccountModule,
     PipelineModule,
     LeadModule,
-    // Last: it binds ports the modules above declare (the Account 360 panels,
-    // the FR-04.9 task creator) and needs their providers to exist first.
+    NotificationModule,
+    ActivityModule,
+    // Automation last among the feature modules: it calls four of them and is
+    // called by none.
+    AutomationModule,
+    AuditModule,
+    // Finally the ports, which bind what the modules above declared (the
+    // Account 360 panels, the FR-04.9 task creator).
     PortsModule,
   ],
   controllers: [HealthController],

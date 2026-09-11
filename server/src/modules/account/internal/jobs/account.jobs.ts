@@ -3,7 +3,11 @@ import { Queue, Worker } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { TenantDb } from '../../../../shared-kernel/db/tenant-db.js';
 import { REDIS } from '../../../../shared-kernel/di/tokens.js';
-import { newId, type Uuid } from '../../../../shared-kernel/ids/uuidv7.js';
+import {
+  TenantDirectory,
+  TENANT_DIRECTORY,
+} from '../../../../shared-kernel/tenant/tenant-directory.js';
+import { newId } from '../../../../shared-kernel/ids/uuidv7.js';
 import { runAsSystem } from '../../../../shared-kernel/tenant/tenant-context.js';
 import { SubscriptionService } from '../service/subscription.service.js';
 
@@ -29,6 +33,7 @@ export class AccountJobs {
     private readonly db: TenantDb,
     @Inject(REDIS) private readonly redis: Redis,
     private readonly subscriptions: SubscriptionService,
+    @Inject(TENANT_DIRECTORY) private readonly tenants: TenantDirectory,
   ) {}
 
   async start(): Promise<void> {
@@ -71,23 +76,17 @@ export class AccountJobs {
    * as the lead module's nurture sweep.
    */
   async sweep(): Promise<number> {
-    const tenants = await this.db.unsafeCrossTenant(
-      'The renewal sweep runs for every tenant; each is then processed inside ' +
-        'its own tenant scope.',
-      async (client) =>
-        client.query<{ tenant_id: string }>(
-          `SELECT DISTINCT tenant_id FROM subscription
-            WHERE deleted_at IS NULL
-              AND status IN ('trial', 'active')
-              AND renewal_date <= current_date + interval '90 days'
-              AND renewal_date >= current_date`,
-        ),
-    );
-
     let published = 0;
-    for (const row of tenants.rows) {
+
+    // A scope per tenant, then an ordinary query.
+    //
+    // The earlier shape read across tenants first and then processed each — and
+    // read nothing, every time: outside a tenant scope every RLS policy
+    // evaluates to NULL and `crm_app` sees zero rows, silently. No renewal deal
+    // has ever been opened by this job.
+    for (const tenantId of this.tenants.all()) {
       published += await runAsSystem(
-        row.tenant_id as Uuid,
+        tenantId,
         'account.renewalSweep',
         newId(),
         async () =>

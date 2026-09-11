@@ -54,6 +54,46 @@ services:
       timeout: 5s
       retries: 10
 
+  # S3-compatible object storage for attachments (FR-05.3, TAD 1.3).
+  #
+  # Production is S3 with SSE-KMS; MinIO speaks the same API, so the adapter is
+  # the same code with a different endpoint. The bucket is created by the
+  # one-shot `minio-init` below, because an adapter that had to create its own
+  # bucket would need bucket-level credentials in production, where the bucket
+  # is Terraform's.
+  minio:
+    image: minio/minio:latest
+    container_name: medro-minio
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: medro
+      MINIO_ROOT_PASSWORD: medro-local-secret
+    ports:
+      - "${MEDRO_S3_PORT:-9000}:9000"   # S3 API
+      - "${MEDRO_S3_CONSOLE_PORT:-9001}:9001"  # web console
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  minio-init:
+    image: minio/mc:latest
+    container_name: medro-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 medro medro-local-secret &&
+      mc mb --ignore-existing local/medro-attachments &&
+      echo 'bucket ready'
+      "
+    restart: "no"
+
 volumes:
   postgres-data:
   redis-data:
+  minio-data:

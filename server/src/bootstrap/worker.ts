@@ -6,7 +6,20 @@ import { EventConsumer, type EventHandler } from '../shared-kernel/outbox/consum
 import { OutboxRelay } from '../shared-kernel/outbox/relay.worker.js';
 import { SubscriptionRegistry } from '../shared-kernel/outbox/subscription-registry.js';
 import { AccountEventHandlers, AccountJobs } from '../modules/account/index.js';
+import {
+  ActivityEventHandlers,
+  ActivityJobs,
+  PartitionGuard,
+} from '../modules/activity/index.js';
+import {
+  AutomationEventHandlers,
+  AutomationJobs,
+} from '../modules/automation/index.js';
 import { LeadEventHandlers, LeadJobs } from '../modules/lead/index.js';
+import {
+  NotificationEventHandlers,
+  NotificationJobs,
+} from '../modules/notification/index.js';
 import { PipelineEventHandlers } from '../modules/pipeline/index.js';
 import { consumerGroup } from '../shared-kernel/outbox/subscription-registry.js';
 import { AppModule } from './app.module.js';
@@ -46,6 +59,13 @@ export async function startWorker(): Promise<WorkerHandle> {
   });
   context.enableShutdownHooks();
 
+  // Before anything drains a queue: `activity` and `audit_event` are
+  // partitioned by month, and a missing current partition makes every insert
+  // fail. A worker that started anyway would consume events and then throw on
+  // each one, which looks like a broken handler rather than a missing
+  // partition (see PartitionGuard).
+  await context.get(PartitionGuard).assertCurrentMonthPartitions();
+
   const relay = context.get(OutboxRelay);
   const registry = context.get(SubscriptionRegistry);
   const db = context.get(TenantDb);
@@ -65,6 +85,12 @@ export async function startWorker(): Promise<WorkerHandle> {
     [consumerGroup('lead'), context.get(LeadEventHandlers).handlers()],
     [consumerGroup('account'), context.get(AccountEventHandlers).handlers()],
     [consumerGroup('pipeline'), context.get(PipelineEventHandlers).handlers()],
+    [consumerGroup('activity'), context.get(ActivityEventHandlers).handlers()],
+    [consumerGroup('automation'), context.get(AutomationEventHandlers).handlers()],
+    [
+      consumerGroup('notification'),
+      context.get(NotificationEventHandlers).handlers(),
+    ],
   ]);
 
   const consumers = registry.allGroups().map(
@@ -90,6 +116,18 @@ export async function startWorker(): Promise<WorkerHandle> {
   const accountJobs = context.get(AccountJobs);
   await accountJobs.start();
 
+  // Partition maintenance and the reminder sweep (FR-05.4), the notification
+  // digest (FR-13.1) and the deal-idle sweep (FR-08) — the last of which is the
+  // one trigger that is the ABSENCE of events, and so cannot be one.
+  const activityJobs = context.get(ActivityJobs);
+  await activityJobs.start();
+
+  const notificationJobs = context.get(NotificationJobs);
+  await notificationJobs.start();
+
+  const automationJobs = context.get(AutomationJobs);
+  await automationJobs.start();
+
   console.log(
     `[worker] relay started; ${consumers.length} consumer group(s) draining`,
   );
@@ -101,6 +139,9 @@ export async function startWorker(): Promise<WorkerHandle> {
     async stop(): Promise<void> {
       await leadJobs.stop();
       await accountJobs.stop();
+      await activityJobs.stop();
+      await notificationJobs.stop();
+      await automationJobs.stop();
       await relay.stop();
       await Promise.all(consumers.map((consumer) => consumer.stop()));
       await context.close();

@@ -49,15 +49,34 @@ describe('SubscriptionRegistry (ADR-03 fan-out)', () => {
     it('fans LeadConverted out to every module that reacts to it', () => {
       const groups = registry.subscribersOf(DomainEventType.LeadConverted);
       // FR-02.13: conversion creates an account, a contact and an opportunity,
-      // writes the timeline, and is auditable.
+      // writes the timeline, notifies the owner, and is auditable.
       expect(groups).toEqual(
         expect.arrayContaining([
           'account',
           'pipeline',
           'activity',
-          'automation',
+          'notification',
           'audit',
         ]),
+      );
+    });
+
+    it('FR-08: automation subscribes only to events a trigger maps to', () => {
+      // Narrower than "everything" on purpose. The visual builder is cut
+      // (CLAUDE.md), so a rule can only trigger on the typed list — and
+      // subscribing to events no rule can respond to would queue work for the
+      // group to fetch, decode and discard.
+      expect(registry.subscribersOf(DomainEventType.LeadCreated)).toContain(
+        'automation',
+      );
+      expect(registry.subscribersOf(DomainEventType.SlaBreached)).toContain(
+        'automation',
+      );
+      expect(registry.subscribersOf(DomainEventType.LeadConverted)).not.toContain(
+        'automation',
+      );
+      expect(registry.subscribersOf(DomainEventType.LeadScored)).not.toContain(
+        'automation',
       );
     });
 

@@ -5,6 +5,7 @@ import { AuditWriter } from '../../src/shared-kernel/audit/audit.writer.js';
 import { createPool } from '../../src/shared-kernel/db/pools.js';
 import { TenantDb } from '../../src/shared-kernel/db/tenant-db.js';
 import { newId, type Uuid } from '../../src/shared-kernel/ids/uuidv7.js';
+import { TenantDirectory } from '../../src/shared-kernel/tenant/tenant-directory.js';
 import { AccessService } from '../../src/modules/identity/internal/service/access.service.js';
 import { CustomFieldService } from '../../src/modules/admin/internal/service/custom-field.service.js';
 import { AccountService } from '../../src/modules/account/internal/service/account.service.js';
@@ -132,7 +133,7 @@ export function buildAccountHarness(): AccountHarness {
     subscriptions,
     view,
     accountHandlers: new AccountEventHandlers(),
-    accountJobs: new AccountJobs(db, redis, subscriptions),
+    accountJobs: new AccountJobs(db, redis, subscriptions, new TenantDirectory([SEEDED_TENANT])),
     opportunities,
     stages,
     lineItems,

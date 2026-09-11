@@ -3,6 +3,10 @@ import type { Redis } from 'ioredis';
 import { AuditWriter } from '../../../shared-kernel/audit/audit.writer.js';
 import { TenantDb } from '../../../shared-kernel/db/tenant-db.js';
 import { REDIS } from '../../../shared-kernel/di/tokens.js';
+import {
+  TenantDirectory,
+  TENANT_DIRECTORY,
+} from '../../../shared-kernel/tenant/tenant-directory.js';
 import { AccessService } from '../../identity/index.js';
 import { AdminModule, CustomFieldService } from '../../admin/index.js';
 import { AccountModule, AccountService, ContactService } from '../../account/index.js';
@@ -136,7 +140,15 @@ import { LeadsController } from './http/leads.controller.js';
     },
     {
       provide: LeadJobs,
-      inject: [TenantDb, REDIS, SlaService, LeadService, BulkService, AuditWriter],
+      inject: [
+        TenantDb,
+        REDIS,
+        SlaService,
+        LeadService,
+        BulkService,
+        AuditWriter,
+        TENANT_DIRECTORY,
+      ],
       useFactory: (
         db: TenantDb,
         redis: Redis,
@@ -144,7 +156,8 @@ import { LeadsController } from './http/leads.controller.js';
         leads: LeadService,
         bulk: BulkService,
         audit: AuditWriter,
-      ): LeadJobs => new LeadJobs(db, redis, sla, leads, bulk, audit),
+        tenants: TenantDirectory,
+      ): LeadJobs => new LeadJobs(db, redis, sla, leads, bulk, audit, tenants),
     },
   ],
   exports: [

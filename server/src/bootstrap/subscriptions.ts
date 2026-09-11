@@ -71,17 +71,22 @@ export function buildSubscriptionRegistry(): SubscriptionRegistry {
     ],
   });
 
-  // activity — FR-05. Writes the system events that make the timeline complete,
-  // so it listens to nearly everything.
+  // activity — FR-05. Writes the system entries that make the timeline
+  // complete, so it listens to nearly everything.
+  //
+  // Deliberately NOT its own ActivityLogged: an activity that produced a
+  // timeline entry about itself would be a loop, and the entry already exists.
   registry.register({
     group: consumerGroup('activity'),
     eventTypes: [
-      DomainEventType.LeadCreated,
       DomainEventType.LeadAssigned,
       DomainEventType.LeadStatusChanged,
       DomainEventType.LeadConverted,
+      DomainEventType.SlaBreached,
       DomainEventType.StageChanged,
       DomainEventType.OpportunityClosed,
+      DomainEventType.ConsentChanged,
+      DomainEventType.SubscriptionRenewalDue,
       DomainEventType.EmailSent,
       DomainEventType.EmailReceived,
       DomainEventType.WhatsAppReceived,
@@ -106,12 +111,22 @@ export function buildSubscriptionRegistry(): SubscriptionRegistry {
     eventTypes: [DomainEventType.OpportunityCreated],
   });
 
-  // automation — FR-08. The workflow engine triggers on any event, so it
-  // subscribes to the whole catalogue; the trigger matcher then decides which
-  // workflows actually fire.
+  // automation — FR-08, MVP subset.
+  //
+  // Narrowed from "the whole catalogue" to the six events the typed triggers
+  // actually map to. The visual builder is cut (CLAUDE.md), so a rule cannot
+  // trigger on an arbitrary event — and subscribing to events no rule can
+  // respond to would queue work for every group member to discard.
   registry.register({
     group: consumerGroup('automation'),
-    eventTypes: Object.values(DomainEventType),
+    eventTypes: [
+      DomainEventType.LeadCreated,
+      DomainEventType.LeadAssigned,
+      DomainEventType.LeadStatusChanged,
+      DomainEventType.SlaBreached,
+      DomainEventType.StageChanged,
+      DomainEventType.SubscriptionRenewalDue,
+    ],
   });
 
   // reporting — FR-09. Closed events and the rollups they invalidate.
@@ -155,9 +170,17 @@ export function buildSubscriptionRegistry(): SubscriptionRegistry {
     group: consumerGroup('notification'),
     eventTypes: [
       DomainEventType.LeadAssigned,
-      DomainEventType.LeadScored,
       DomainEventType.SlaBreached,
+      DomainEventType.LeadConverted,
       DomainEventType.OpportunityClosed,
+      DomainEventType.SubscriptionRenewalDue,
+      // @mentions ride on ActivityLogged: `activity` decides who was mentioned,
+      // `notification` decides what that means, and neither needs a new name in
+      // the catalogue to say so (FR-05.3, FR-13.1).
+      DomainEventType.ActivityLogged,
+      // Task assignment and task reminders — the same event, told apart by a
+      // `reminder` flag, because a user may well want one and not the other.
+      DomainEventType.TaskCreated,
       DomainEventType.QuoteApproved,
       DomainEventType.ConnectionUnhealthy,
       DomainEventType.ActionFailed,

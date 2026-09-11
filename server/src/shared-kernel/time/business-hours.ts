@@ -147,6 +147,59 @@ export function businessMinutesBetween(
   return total;
 }
 
+/**
+ * The start of the working day `days` working days after `from`.
+ *
+ * What a playbook offset means (FR-05.5). A five-step cadence applied on a
+ * Thursday must not put "day 2" on a Saturday, and a task due at 02:00 because
+ * that is when the automation ran is a task nobody sees — so the result is
+ * always the opening of a working day, not an instant plus an interval.
+ *
+ * `days = 0` is today when today is a working day and the day is not over, and
+ * the next working day otherwise. A "day 0" task created at 7 p.m. belongs to
+ * tomorrow morning, not to tonight.
+ */
+export function addBusinessDays(
+  from: Date,
+  days: number,
+  calendar: BusinessCalendar,
+): Date {
+  const windows = indexWeek(calendar.week);
+  const holidays = new Set(calendar.holidays);
+
+  let cursor = new TZDate(from, calendar.timezone);
+  let remaining = days;
+
+  for (let scanned = 0; scanned < MAX_DAYS_SCANNED; scanned += 1) {
+    const day = windows.get(isoDayOf(cursor));
+    const working = Boolean(day) && !holidays.has(dateKeyOf(cursor));
+
+    if (working) {
+      const opens = atLocalTime(cursor, day!.opensAt);
+      const closes = atLocalTime(cursor, day!.closesAt);
+      // A day only counts once there is still working time left in it. An
+      // evening "day 0" belongs to tomorrow morning, not to tonight.
+      const usable = cursor.getTime() < closes.getTime();
+
+      if (usable) {
+        if (remaining === 0) {
+          // Inside the window, keep the time of day; before it, wait for the
+          // opening. Never before opening, never after close.
+          return new Date(Math.max(cursor.getTime(), opens.getTime()));
+        }
+        remaining -= 1;
+      }
+    }
+
+    cursor = startOfNextDay(cursor);
+  }
+
+  throw new Error(
+    `Could not find ${days} working day(s) within ${MAX_DAYS_SCANNED} days. ` +
+      `Check the business hours for ${calendar.timezone}.`,
+  );
+}
+
 /** Is this instant inside a working window? */
 export function isWithinBusinessHours(
   at: Date,

@@ -5,7 +5,11 @@ import type { Pool } from 'pg';
 import { AuditWriter } from '../shared-kernel/audit/audit.writer.js';
 import { createPool } from '../shared-kernel/db/pools.js';
 import { TenantDb } from '../shared-kernel/db/tenant-db.js';
-import { REDIS, RELAY_DB } from '../shared-kernel/di/tokens.js';
+import { MIGRATE_POOL, REDIS, RELAY_DB } from '../shared-kernel/di/tokens.js';
+import {
+  TenantDirectory,
+  TENANT_DIRECTORY,
+} from '../shared-kernel/tenant/tenant-directory.js';
 import { OutboxRelay } from '../shared-kernel/outbox/relay.worker.js';
 import { TenantContextInterceptor } from '../shared-kernel/tenant/tenant-context.interceptor.js';
 import { SubscriptionRegistry } from '../shared-kernel/outbox/subscription-registry.js';
@@ -32,7 +36,7 @@ export const APP_CONFIG = Symbol('APP_CONFIG');
 export const DB_POOL = Symbol('DB_POOL');
 export const RELAY_POOL = Symbol('RELAY_POOL');
 
-export { REDIS, RELAY_DB };
+export { MIGRATE_POOL, REDIS, RELAY_DB, TENANT_DIRECTORY };
 
 @Global()
 @Module({
@@ -65,6 +69,32 @@ export { REDIS, RELAY_DB };
           runtime: 'worker',
           max: 4,
         }),
+    },
+    {
+      // The DDL role, for partition maintenance only.
+      //
+      // `crm_app` holds no CREATE on the schema by design (TAD 3.9), so the
+      // job that provisions next month's partitions cannot run as it. Small
+      // pool: this is used by one job, once a day.
+      provide: MIGRATE_POOL,
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig): Pool =>
+        createPool({
+          connectionString: config.migrateUrl,
+          role: 'migrate',
+          runtime: 'worker',
+          max: 2,
+        }),
+    },
+    {
+      // The tenants every scheduled sweep iterates.
+      //
+      // A job has no request and therefore no tenant scope, and outside a
+      // scope RLS makes `crm_app` see zero rows — silently. So a sweep opens a
+      // real scope per tenant instead of trying to read across them.
+      provide: TENANT_DIRECTORY,
+      useFactory: (): TenantDirectory =>
+        new TenantDirectory([readConfig().defaultTenantId]),
     },
     {
       provide: RELAY_DB,
@@ -109,6 +139,8 @@ export { REDIS, RELAY_DB };
     DB_POOL,
     RELAY_DB,
     REDIS,
+    TENANT_DIRECTORY,
+    MIGRATE_POOL,
     TenantDb,
     AuditWriter,
     SubscriptionRegistry,

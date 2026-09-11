@@ -131,6 +131,35 @@ export class UserService {
   }
 
   /**
+   * The territory a user works in, and its timezone.
+   *
+   * Exposed because two other modules need a user's working calendar and
+   * neither may read `user_territory`: playbook offsets land in the assignee's
+   * business hours (FR-05.5) and SLA arithmetic already works this way
+   * (FR-02.8). Returns the primary territory — a user assigned to several is
+   * rare, and the first by name is a deterministic choice rather than an
+   * arbitrary one.
+   */
+  async territoryOf(
+    userId: string,
+  ): Promise<{ territoryId: string; timezone: string } | null> {
+    const result = await this.db.read('user.territory', async ({ client }) =>
+      client.query<{ territory_id: string; timezone: string }>(
+        `SELECT t.id AS territory_id, t.timezone
+           FROM user_territory ut
+           JOIN territory t ON t.id = ut.territory_id
+          WHERE ut.user_id = $1
+          ORDER BY t.name
+          LIMIT 1`,
+        [userId],
+      ),
+    );
+
+    const row = result.rows[0];
+    return row ? { territoryId: row.territory_id, timezone: row.timezone } : null;
+  }
+
+  /**
    * Invites a user (FR-01.6).
    *
    * Creates the account in `invited` status with no password and returns the

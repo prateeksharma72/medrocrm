@@ -124,7 +124,10 @@ describe.runIf(inject('containersAvailable'))('pipeline: board performance', () 
       client.query(`DELETE FROM opportunity WHERE name LIKE 'Perf Deal %'`),
     );
     await h.close();
-  }, 180_000);
+    // A generous budget, and it earns it: the whole suite shares one database,
+    // so this delete can be competing with the activity suite's teardown of
+    // 500k rows. The work itself is seconds; the contention is what is slow.
+  }, 600_000);
 
   it('NFR-01: the table really holds 20k open deals', async () => {
     const row = await asSuperuser((client) =>

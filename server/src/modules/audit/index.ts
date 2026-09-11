@@ -1,13 +1,20 @@
 /**
- * Public surface of the `audit` module (TAD 2.2).
+ * Public surface of the `audit` module — FR-14.1, FR-14.2.
  *
- * Other modules may import ONLY from this file. Everything under `internal/`
- * is private and eslint-plugin-boundaries fails the build on a deep import.
+ * Owns: reading `audit_event`. It does not own writing it — that is
+ *       `shared-kernel/audit/audit.writer.ts`, because an audit entry must
+ *       commit in the same transaction as the change it records.
+ * Publishes: nothing.
+ * Consumes:  nothing.
  *
- * Export here: the Nest module class, published service interfaces, DTO types
- * and domain-event contracts. Never export an entity, a repository or a schema.
- *
- * Cross-module reads go through a published service; cross-module writes go
- * through domain events on the outbox (ADR-03).
+ * Field history (FR-14.2) is derived from the `before`/`after` pairs already on
+ * every entry rather than stored separately. A parallel `field_history` table
+ * would be a second copy of the same facts that could disagree with the first —
+ * and the audit log is the copy with no UPDATE grant.
  */
-export {};
+export { AuditModule } from './internal/audit.module.js';
+export { AuditService } from './internal/service/audit.service.js';
+export type {
+  AuditEntryRow,
+  FieldChange,
+} from './internal/service/audit.service.js';

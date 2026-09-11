@@ -246,6 +246,24 @@ export class LeadService {
         });
       }
 
+      // The source KEYS travel on the event, not just the ids.
+      //
+      // A consumer that filters on "any inbound source" (FR-08 automation
+      // rules do) would otherwise have to read `lead_source` — this module's
+      // table — to turn an id into a key, which is the cross-module read
+      // ADR-03 exists to prevent. An event should carry the facts its
+      // consumers reason about.
+      const sourceKeys = await tx.client.query<{
+        source_key: string;
+        sub_source_key: string | null;
+      }>(
+        `SELECT s.key AS source_key, sub.key AS sub_source_key
+           FROM lead_source s
+           LEFT JOIN lead_source sub ON sub.id = $2
+          WHERE s.id = $1`,
+        [input.sourceId, input.subSourceId ?? null],
+      );
+
       await publish(tx, {
         type: DomainEventType.LeadCreated,
         aggregateType: 'lead',
@@ -253,6 +271,10 @@ export class LeadService {
         payload: {
           leadId,
           sourceId: input.sourceId,
+          sourceKey: sourceKeys.rows[0]?.source_key ?? null,
+          subSourceId: input.subSourceId ?? null,
+          subSourceKey: sourceKeys.rows[0]?.sub_source_key ?? null,
+          company: input.company ?? null,
           businessLine: input.businessLine,
           ownerId: assignment.ownerId,
           territoryId: input.territoryId ?? null,

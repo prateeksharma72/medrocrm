@@ -29,6 +29,37 @@ export interface AppConfig {
    */
   readonly defaultTenantId: Uuid;
   readonly redisUrl: string;
+  /** Object storage for attachments (FR-05.3). MinIO locally, S3 deployed. */
+  readonly storage: StorageConfig;
+  /** Outbound mail (FR-13.1). MailHog locally, SES deployed. */
+  readonly mail: MailConfig;
+}
+
+export interface StorageConfig {
+  readonly endpoint: string | undefined;
+  readonly region: string;
+  readonly bucket: string;
+  readonly accessKeyId: string;
+  readonly secretAccessKey: string;
+  readonly forcePathStyle: boolean;
+}
+
+export interface MailConfig {
+  readonly host: string | undefined;
+  readonly port: number;
+  readonly user: string | undefined;
+  readonly password: string | undefined;
+  readonly from: string;
+  /**
+   * Rewrite every recipient to `sandboxRecipient`.
+   *
+   * On unless `NODE_ENV=production`, deliberately defaulting to the safe side:
+   * CLAUDE.md says no real email leaves a local or staging environment, and a
+   * flag that has to be remembered is a flag that will be forgotten the day a
+   * production dataset is restored into staging.
+   */
+  readonly sandbox: boolean;
+  readonly sandboxRecipient: string | undefined;
 }
 
 const DEFAULT_PORT = 8080;
@@ -59,6 +90,28 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     jwtSecret: required(env, 'JWT_SECRET'),
     defaultTenantId: readTenantId(env),
     redisUrl,
+    storage: {
+      endpoint: env.S3_ENDPOINT ?? 'http://localhost:9000',
+      region: env.S3_REGION ?? 'ap-south-1',
+      bucket: env.S3_BUCKET ?? 'medro-attachments',
+      accessKeyId: env.S3_ACCESS_KEY_ID ?? 'medro',
+      secretAccessKey: env.S3_SECRET_ACCESS_KEY ?? 'medro-local-secret',
+      // MinIO needs path-style addressing; real S3 does not. Derived from
+      // whether an endpoint was configured rather than set separately, because
+      // the two always agree in practice.
+      forcePathStyle: env.S3_FORCE_PATH_STYLE
+        ? env.S3_FORCE_PATH_STYLE === 'true'
+        : Boolean(env.S3_ENDPOINT ?? true),
+    },
+    mail: {
+      host: env.SMTP_HOST ?? 'localhost',
+      port: Number(env.SMTP_PORT ?? 1025),
+      user: env.SMTP_USER,
+      password: env.SMTP_PASSWORD,
+      from: env.MAIL_FROM ?? 'Medro CRM <crm@medro.local>',
+      sandbox: (env.NODE_ENV ?? 'development') !== 'production',
+      sandboxRecipient: env.MAIL_SANDBOX_RECIPIENT ?? 'sandbox@medro.local',
+    },
   };
 }
 

@@ -153,6 +153,8 @@ Exhausted jobs stay in BullMQ's failed set, which is our DLQ and the source for 
 
 **Tenancy.** `tenant_id UUID NOT NULL` on every business table. Requests resolve the tenant into a request-scoped context (AsyncLocalStorage) and the tenant-scoped repository base applies it — there must be no query path that omits it. RLS is defence in depth, not the primary control. Never write a cross-tenant join.
 
+**A background sweep opens a tenant scope; it never reads across tenants.** A job has no request and therefore no scope, and outside one every RLS policy evaluates to NULL — so an unscoped read returns **zero rows with no error**, and the sweep reports success having done nothing. Enumerate tenants first (`TenantDirectory`), then `runAsSystem` per tenant and query normally. `unsafeCrossTenant` is for things RLS does not cover at all: DDL, and the webhook's API-key lookup.
+
 **Adapters.** `MailProvider`, `CalendarProvider`, `MessagingProvider`, `EnrichmentProvider`, `TelephonyProvider`, `ESignProvider`, `ChatNotifier`. Swapping Twilio for Exotel must be a new adapter and nothing else.
 
 ## Database conventions (TAD 3.1)

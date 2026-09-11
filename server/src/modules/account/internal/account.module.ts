@@ -3,6 +3,10 @@ import type { Redis } from 'ioredis';
 import { AuditWriter } from '../../../shared-kernel/audit/audit.writer.js';
 import { TenantDb } from '../../../shared-kernel/db/tenant-db.js';
 import { REDIS } from '../../../shared-kernel/di/tokens.js';
+import {
+  TenantDirectory,
+  TENANT_DIRECTORY,
+} from '../../../shared-kernel/tenant/tenant-directory.js';
 import { AccessService } from '../../identity/index.js';
 import { AdminModule, CustomFieldService } from '../../admin/index.js';
 import { AccountsController } from './http/accounts.controller.js';
@@ -91,12 +95,13 @@ import { ACCOUNT_PANELS } from '../dto/account-panels.contract.js';
     { provide: AccountEventHandlers, useFactory: () => new AccountEventHandlers() },
     {
       provide: AccountJobs,
-      inject: [TenantDb, REDIS, SubscriptionService],
+      inject: [TenantDb, REDIS, SubscriptionService, TENANT_DIRECTORY],
       useFactory: (
         db: TenantDb,
         redis: Redis,
         subscriptions: SubscriptionService,
-      ): AccountJobs => new AccountJobs(db, redis, subscriptions),
+        tenants: TenantDirectory,
+      ): AccountJobs => new AccountJobs(db, redis, subscriptions, tenants),
     },
   ],
   exports: [

@@ -50,7 +50,7 @@ Phase mapping (FRD Section 9): Phase 1 = Foundation/MVP · Phase 2 = Productivit
 | FR-02.5 | Merge leads/contacts with field-by-field survivorship and full history retention | P0 | DONE |
 | FR-02.6 | Lead status lifecycle with blocked illegal transitions, Unqualified reason, Nurture revisit date | P0 | DONE |
 | FR-02.7 | Assignment rules: round-robin per line/territory, load caps, ownership by source, manager override | P0 | DONE |
-| FR-02.8 | SLA timers per source with business hours per territory and manager escalation on breach | P0 | WIP |
+| FR-02.8 | SLA timers per source with business hours per territory and manager escalation on breach | P0 | DONE |
 | FR-02.9 | Rule-based lead scoring (ICP fit + engagement), admin-editable, score history | P0 | DONE |
 | FR-02.10 | Enrichment on create from Apollo.io; enriched fields flagged, never overwrite manual edits | P1 | TODO |
 | FR-02.11 | Lead views (My/Team/Unassigned/SLA at risk/Hot/by source) + saved custom views | P0 | DONE |
@@ -103,7 +103,7 @@ modules; see the notes under each section.
 |---|---|---|---|
 | FR-03.1 | Account record with hierarchy, domains, type, territory, health | P0 | DONE |
 | FR-03.2 | Contact record with buying role, multiple emails/phones, consent flags | P0 | DONE |
-| FR-03.3 | Account 360 view — contacts, opportunities, timeline, emails, quotes, subscriptions, documents | P0 | WIP |
+| FR-03.3 | Account 360 view — contacts, opportunities, timeline, emails, quotes, subscriptions, documents | P0 | DONE |
 | FR-03.4 | Account ownership, team access and territory (India / UAE / US / Other) | P0 | DONE |
 | FR-03.5 | MedroWorks subscription panel; MRR computation; renewal pipeline 90 days prior | P0 | DONE |
 | FR-03.6 | Engagement/project panel for services accounts, case-study consent | P1 | WIP |
@@ -133,7 +133,7 @@ requirement describes is P1 and not built.
 | FR-04.6 | Weighted pipeline and forecast views; commit vs upside; quota tracking | P0 | DONE |
 | FR-04.7 | Deal splits and team selling credit | P1 | TODO |
 | FR-04.8 | Line items from price book; amount derives from line items when present | P0 | DONE |
-| FR-04.9 | Closed Won handoff summary + onboarding task template | P0 | WIP |
+| FR-04.9 | Closed Won handoff summary + onboarding task template | P0 | DONE |
 | FR-04.10 | GeM tender tracking (tender ID, bid due, EMD, L1 risk, outcome) | P1 | TODO |
 | FR-04.11 | Deal risk score and AI-suggested next action | P1 | DEFERRED |
 
@@ -170,14 +170,29 @@ fabricated.
 
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
-| FR-05.1 | Unified activity timeline across lead, contact, account and opportunity | P0 | TODO |
-| FR-05.2 | Log call with outcome, duration, notes and follow-up task in one form | P0 | TODO |
-| FR-05.3 | Notes with @mentions, rich text, pinning and attachments | P0 | TODO |
-| FR-05.4 | Tasks with type, due date-time, priority, assignee, reminders, recurrence | P0 | TODO |
-| FR-05.5 | Task templates and playbooks with relative due dates | P0 | TODO |
+| FR-05.1 | Unified activity timeline across lead, contact, account and opportunity | P0 | DONE |
+| FR-05.2 | Log call with outcome, duration, notes and follow-up task in one form | P0 | DONE |
+| FR-05.3 | Notes with @mentions, rich text, pinning and attachments | P0 | DONE |
+| FR-05.4 | Tasks with type, due date-time, priority, assignee, reminders, recurrence | P0 | DONE |
+| FR-05.5 | Task templates and playbooks with relative due dates | P0 | DONE |
 | FR-05.6 | Two-way calendar sync (Google, Microsoft 365) with attendee matching | P0 | DEFERRED |
 | FR-05.7 | Booking links per rep and round-robin team, with buffers and timezone handling | P1 | DEFERRED |
 | FR-05.8 | Meeting notes with AI summary and action-item extraction | P1 | DEFERRED |
+
+**FR-05.1 to FR-05.5 are `DONE` for the MVP.** The timeline is partitioned
+monthly and paged with a keyset cursor; system entries are flagged and carry no
+actor, which is what stops one clearing an SLA timer. Calls record outcome and
+duration, and a callback outcome creates the follow-up task in the same
+transaction. Notes are sanitised server-side with DOMPurify, @mentions resolve
+against real users and notify, and attachments are presigned to S3/MinIO with a
+content-type allow-list and a 25 MB cap. Tasks carry reminders as durable rows
+and an RRULE subset (`FREQ`, `INTERVAL`, `COUNT`); the next occurrence is
+created on completion and clamps correctly at month end. Playbooks resolve
+offsets as **business** days in the assignee's calendar.
+
+No virus scanning on attachments — deliberately deferred, and the seam is
+`AttachmentService.confirm`. Meetings and demos are logged by hand: FR-05.6's
+calendar sync is on the CUT list.
 
 ## FR-06 Communication Hub
 
@@ -212,10 +227,23 @@ fabricated.
 |---|---|---|---|
 | FR-08.1 | No-code workflow builder: trigger → conditions (AND/OR) → ordered actions | P0 | DEFERRED |
 | FR-08.2 | Assignment and SLA rules as first-class configuration, ordered, with a simulator | P0 | TODO |
-| FR-08.3 | Time-based automations; scheduler at least every 5 min; catch-up without duplication | P0 | TODO |
+| FR-08.3 | Time-based automations; scheduler at least every 5 min; catch-up without duplication | P0 | DONE |
 | FR-08.4 | Guardrails: loop detection, per-workflow rate limits, dry-run, versioning and rollback | P0 | DEFERRED |
 | FR-08.5 | Outbound and inbound webhooks with HMAC signing and exponential retry to 24 h | P0 | TODO |
 | FR-08.6 | Generic approval workflows for quotes, discounts and large deal closure | P1 | TODO |
+
+**FR-08.3 is `DONE`; FR-08.1 and FR-08.4 stay `DEFERRED`.** The visual builder
+is cut (CLAUDE.md), so what ships is simple rules: a typed trigger, an equality
+filter over a closed set of keys, and a typed action. That is why ADR-07's "no
+eval, allow-listed operators" is trivially satisfied here rather than carefully
+defended — there is nothing to evaluate. Every rule run is logged with its
+outcome, and `uq_automation_execution (rule_id, event_id)` is both the log and
+the idempotency guard. A dry-run endpoint runs the real evaluation with writes
+suppressed.
+
+`deal.idle` is the one trigger that is the *absence* of events, so it is swept
+daily with an event id derived from (deal, day) — one firing per deal per day,
+whatever the sweep does.
 
 ## FR-09 Reporting, Dashboards and Forecasting
 
@@ -283,9 +311,19 @@ Per-system delivery (FRD FR-10 table):
 
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
-| FR-13.1 | In-app centre, email digests, browser push and Slack, with per-user per-event preferences | P0 | TODO |
-| FR-13.2 | Event catalogue deliverable through all four channels | P0 | TODO |
+| FR-13.1 | In-app centre, email digests, browser push and Slack, with per-user per-event preferences | P0 | WIP |
+| FR-13.2 | Event catalogue deliverable through all four channels | P0 | WIP |
 | FR-13.3 | Quiet hours per user timezone, critical alerts allowed through | P1 | TODO |
+
+**FR-13.1 and FR-13.2 are `WIP`, not `DONE`.** Two of the four channels ship:
+in-app over SSE with an unread count, and email through a `MailSender` adapter
+(MailHog locally) with a fifteen-minute digest. Browser push and Slack are cut,
+but the preference model already covers all four, so switching one on is a row
+rather than a migration. The catalogue is the FR-13.2 list minus the events with
+no producer yet — WhatsApp, email replies and integration health. FR-13.3's
+quiet hours are not built.
+
+An SLA breach and an @mention are always immediate, per FR-13.1.
 
 **MVP note.** FR-13.1 ships two of its four channels: in-app and email. Browser push and Slack are cut — `ChatNotifier` exists as an interface with no implementation (ADR-06). The per-user preference model still covers all four so adding a channel is configuration, not a migration.
 
@@ -293,9 +331,16 @@ Per-system delivery (FRD FR-10 table):
 
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
-| FR-14.1 | Immutable audit log with before/after, user, IP, timestamp; 3-year retention; searchable | P0 | WIP |
-| FR-14.2 | Field history on key fields visible on the record | P0 | TODO |
+| FR-14.1 | Immutable audit log with before/after, user, IP, timestamp; 3-year retention; searchable | P0 | DONE |
+| FR-14.2 | Field history on key fields visible on the record | P0 | DONE |
 | FR-14.3 | Consent records and lawful-basis tracking (DPDP, GDPR, UAE PDPL) | P0 | DONE |
+
+**FR-14.1 and FR-14.2 are `DONE`.** `GET /admin/audit` searches by actor,
+object, action and date range with keyset paging, and three-year retention runs
+as a partition DROP rather than a DELETE. Field history is *derived* from the
+`before`/`after` pairs the audit writer already stores — a separate
+`field_history` table would be a second copy of the same facts that could
+disagree with the first, and the audit log is the copy with no UPDATE grant.
 
 **FR-14.1 is `WIP`.** Writes are done: every mutation in `identity`, `admin` and `pipeline` writes an `audit_event` in the same transaction as the change, with before/after and the actor, and `crm_app` holds no UPDATE or DELETE grant (proved by the tenancy suite). The row closes when the audit module adds the searchable/exportable admin view and the 3-year retention job.
 

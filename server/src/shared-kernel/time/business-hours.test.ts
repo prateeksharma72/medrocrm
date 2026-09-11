@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addBusinessDays,
   addBusinessMinutes,
   businessMinutesBetween,
   isWithinBusinessHours,
@@ -170,5 +171,104 @@ describe('isWithinBusinessHours', () => {
         holidays: ['2026-03-02'],
       }),
     ).toBe(false);
+  });
+});
+
+/**
+ * FR-05.5 — playbook offsets.
+ *
+ * A five-step cadence applied on a Thursday must not put "day 2" on a Sunday,
+ * and a task due at 02:00 because that is when the automation ran is a task
+ * nobody sees. Both are what `addBusinessDays` exists to prevent.
+ */
+describe('addBusinessDays', () => {
+  const iso = (date: Date): string =>
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(date);
+
+  const localTime = (date: Date, timezone = 'Asia/Kolkata'): string =>
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: timezone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(date);
+
+  it('FR-05.5: day 0 inside working hours is now', () => {
+    const result = addBusinessDays(MONDAY_10_00_IST, 0, INDIA);
+    expect(result.getTime()).toBe(MONDAY_10_00_IST.getTime());
+  });
+
+  it('FR-05.5: day 0 before opening waits for the opening', () => {
+    // 07:00 IST on a Monday.
+    const earlyMonday = new Date('2026-03-02T01:30:00.000Z');
+    const result = addBusinessDays(earlyMonday, 0, INDIA);
+
+    expect(iso(result)).toBe('2026-03-02');
+    expect(localTime(result)).toBe('09:30');
+  });
+
+  it('FR-05.5: day 0 after close rolls to the next morning', () => {
+    // 20:00 IST on a Monday — the day is over, so "today" is tomorrow.
+    const lateMonday = new Date('2026-03-02T14:30:00.000Z');
+    const result = addBusinessDays(lateMonday, 0, INDIA);
+
+    expect(iso(result)).toBe('2026-03-03');
+    expect(localTime(result)).toBe('09:30');
+  });
+
+  it('FR-05.5: day 1 is the next working morning', () => {
+    const result = addBusinessDays(MONDAY_10_00_IST, 1, INDIA);
+    expect(iso(result)).toBe('2026-03-03');
+    expect(localTime(result)).toBe('09:30');
+  });
+
+  it('FR-05.5: a weekend is skipped — India works Saturday, not Sunday', () => {
+    // Saturday 10:00 + 1 working day. Sunday is not worked, so Monday.
+    const result = addBusinessDays(SATURDAY_10_00_IST, 1, INDIA);
+    expect(iso(result)).toBe('2026-03-09');
+  });
+
+  it('FR-05.5: the UAE week skips Saturday as well as Sunday', () => {
+    // Friday 10:00 GST + 1 working day → Monday, because the UAE calendar
+    // works Mon–Fri.
+    const fridayUae = new Date('2026-03-06T06:00:00.000Z');
+    const result = addBusinessDays(fridayUae, 1, UAE);
+
+    const inDubai = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Dubai',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(result);
+
+    expect(inDubai).toBe('2026-03-09');
+    expect(localTime(result, 'Asia/Dubai')).toBe('09:00');
+  });
+
+  it('FR-05.5: a holiday is skipped like a weekend', () => {
+    const withHoliday: BusinessCalendar = { ...INDIA, holidays: ['2026-03-03'] };
+    const result = addBusinessDays(MONDAY_10_00_IST, 1, withHoliday);
+
+    expect(iso(result)).toBe('2026-03-04');
+  });
+
+  it('FR-05.5: the seeded inbound cadence lands five tasks on working days', () => {
+    // 0, 1, 3, 5, 7 — the offsets in migration 0015.
+    const due = [0, 1, 3, 5, 7].map((offset) =>
+      addBusinessDays(MONDAY_10_00_IST, offset, INDIA),
+    );
+
+    // Every one falls on a day the calendar works, and they are in order.
+    for (const date of due) {
+      expect(isWithinBusinessHours(date, INDIA)).toBe(true);
+    }
+    for (let index = 1; index < due.length; index += 1) {
+      expect(due[index]!.getTime()).toBeGreaterThan(due[index - 1]!.getTime());
+    }
   });
 });
