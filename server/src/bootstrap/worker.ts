@@ -5,7 +5,8 @@ import { TenantDb } from '../shared-kernel/db/tenant-db.js';
 import { EventConsumer } from '../shared-kernel/outbox/consumer.js';
 import { OutboxRelay } from '../shared-kernel/outbox/relay.worker.js';
 import { SubscriptionRegistry } from '../shared-kernel/outbox/subscription-registry.js';
-import { AppModule, REDIS } from './app.module.js';
+import { AppModule } from './app.module.js';
+import { REDIS } from '../shared-kernel/di/tokens.js';
 
 /**
  * The worker tier (`MEDRO_ROLE=worker`).

@@ -12,6 +12,38 @@ The FRD is authoritative in full. The TAD is authoritative **except for its Java
 
 **Status: skeleton only.** No business logic exists yet. Do not invent domain behaviour that no FR asks for.
 
+## MVP scope — this is law
+
+A 7-day build. The scope below overrides priority in the FRD: a P0 in the CUT
+list is still cut, and `docs/requirements-index.md` carries `DEFERRED` on its
+row. Nothing outside KEEP gets built, and nothing in KEEP gets skipped.
+
+**KEEP** — leads · users/RBAC · teams · assignment · qualification · scoring ·
+activities (calls/meetings/notes) · follow-ups · tasks · pipelines ·
+opportunities · customers (accounts) · contacts · MedroWorks/HRMS pipeline +
+subscription · proposals/quotes with basic approval · dashboard · reports ·
+notifications (in-app + email) · audit log · import/export · search/filter ·
+production security.
+
+**CUT** — Gmail/M365 sync · WhatsApp · calendar sync · AI · marketing
+attribution and UTM beyond a single source field · visual workflow builder ·
+customer portal · forecast snapshots and advanced forecasting · multi-tenant
+billing · custom report builder and BI export · PWA offline.
+
+Cut does **not** mean unreachable. Where the TAD defines a provider seam —
+`MailProvider`, `CalendarProvider`, `MessagingProvider`, `EnrichmentProvider`,
+`TelephonyProvider`, `ESignProvider`, `ChatNotifier` (ADR-06) — the interface
+stays and gets a sandbox or no-op implementation. Leaving the seam is what keeps
+the cut a scheduling decision rather than a rewrite. Do not build a provider
+adapter for a CUT integration; do not delete its interface either.
+
+Two KEEP items are deliberately narrower than their FR:
+
+- **Notifications** are in-app and email only. Slack is a `ChatNotifier`
+  interface with no implementation.
+- **Reports** are the fixed standard set (FR-09.2). The custom report builder
+  (FR-09.3) is cut.
+
 ## Stack change: Node, not Java
 
 TAD Section 2 describes a Spring Boot modular monolith. We build the same architecture in Node. The mapping is fixed — do not reintroduce the left column:

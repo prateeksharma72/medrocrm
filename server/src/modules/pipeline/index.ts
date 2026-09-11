@@ -1,13 +1,19 @@
 /**
- * Public surface of the `pipeline` module (TAD 2.2).
+ * Public surface of the `pipeline` module — FR-04, FR-09.4/9.5.
  *
- * Other modules may import ONLY from this file. Everything under `internal/`
- * is private and eslint-plugin-boundaries fails the build on a deep import.
+ * Owns: Pipeline, Stage (today); Opportunity, LineItem, ForecastSnapshot,
+ *       Quota, Tender (as FR-04.2 onwards are built).
+ * Publishes: OpportunityCreated, StageChanged, OpportunityClosed.
+ * Consumes:  LeadConverted, QuoteSent, SignatureCompleted,
+ *            SubscriptionRenewalDue.
  *
- * Export here: the Nest module class, published service interfaces, DTO types
- * and domain-event contracts. Never export an entity, a repository or a schema.
- *
- * Cross-module reads go through a published service; cross-module writes go
- * through domain events on the outbox (ADR-03).
+ * `PipelineConfigService` is exported so the admin console can edit stages and
+ * so the quote module can read a stage's probability — reads and configuration
+ * writes both go through here rather than through the tables.
  */
-export {};
+export { PipelineModule } from './internal/pipeline.module.js';
+export { PipelineConfigService } from './internal/service/pipeline-config.service.js';
+export type {
+  PipelineWithStages,
+  StageInput,
+} from './internal/service/pipeline-config.service.js';

@@ -21,3 +21,8 @@ export * from './outbox/idempotency.js';
 export * from './outbox/relay.worker.js';
 export * from './outbox/consumer.js';
 export { outbox, processedEvent } from './outbox/outbox.schema.js';
+export * from './security/principal.js';
+export * from './query/list-query.js';
+export * from './custom-fields/engine.js';
+export * from './audit/audit.writer.js';
+export * from './di/tokens.js';

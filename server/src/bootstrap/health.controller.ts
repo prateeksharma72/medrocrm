@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { TenantDb } from '../shared-kernel/db/tenant-db.js';
+import { Public } from '../modules/identity/index.js';
 
 /**
  * Liveness and readiness (NFR-03, NFR-08).
@@ -12,7 +13,7 @@ import { TenantDb } from '../shared-kernel/db/tenant-db.js';
  * Deliberately unauthenticated and deliberately outside the tenant scope: the
  * load balancer has no token and belongs to no tenant, and a health check that
  * needed one would report unhealthy for the wrong reason. It is excluded from
- * `TenantContextMiddleware` in `AppModule` for exactly that reason.
+ * the global tenant interceptor because no principal is attached to it.
  *
  * It reports the database because that is the dependency whose loss makes the
  * process useless while leaving it running — the failure mode a liveness probe
@@ -32,6 +33,9 @@ export class HealthController {
    */
   constructor(@Inject(TenantDb) private readonly db: TenantDb) {}
 
+  // The load balancer holds no token. Explicit rather than implicit: the
+  // global guard closes every route by default, and this is the opt-out.
+  @Public()
   @Get()
   async check(): Promise<{
     status: 'ok';
