@@ -331,6 +331,8 @@ quiet hours are not built.
 
 An SLA breach and an @mention are always immediate, per FR-13.1.
 
+**Web (feature 2).** The bell in the app shell shows the live unread count over the SSE stream, with a popover centre grouped by day and mark-read (`web/src/app/shell/NotificationBell.tsx`; `web/e2e/shell.spec.ts` FR-13.1). Building it exposed that the stream had never delivered a frame over HTTP: the tenant interceptor waited for the stream to complete. Fixed and covered by `server/src/shared-kernel/tenant/tenant-context.interceptor.test.ts`. The full notification centre page and the preferences matrix are feature 9.
+
 **MVP note.** FR-13.1 ships two of its four channels: in-app and email. Browser push and Slack are cut — `ChatNotifier` exists as an interface with no implementation (ADR-06). The per-user preference model still covers all four so adding a channel is configuration, not a migration.
 
 ## FR-14 Audit and Compliance

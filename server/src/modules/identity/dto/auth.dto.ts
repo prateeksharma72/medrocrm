@@ -8,28 +8,16 @@ import { z } from 'zod';
  * sides cannot drift (CLAUDE.md, frontend rules).
  */
 
-export const loginRequestSchema = z.object({
-  email: z.string().email().max(320),
-  // Deliberately NOT length-validated here. The policy lives in
-  // PasswordService and applies when a password is SET; applying it at login
-  // would tell an attacker that a rejected password was too short to be real,
-  // and would lock out any user whose password predates a policy change.
-  password: z.string().min(1).max(256),
-  /** Shown in the device list (FR-01.5), e.g. "Chrome on Windows". */
-  deviceLabel: z.string().max(120).optional(),
-});
-export type LoginRequest = z.infer<typeof loginRequestSchema>;
-
-export const refreshRequestSchema = z.object({
-  refreshToken: z.string().min(1),
-});
-export type RefreshRequest = z.infer<typeof refreshRequestSchema>;
-
-export const acceptInviteRequestSchema = z.object({
-  token: z.string().min(1),
-  password: z.string().min(1).max(256),
-});
-export type AcceptInviteRequest = z.infer<typeof acceptInviteRequestSchema>;
+// Login, refresh and invite acceptance live in @medro/shared so the SPA's forms
+// validate with the same objects the server does.
+export {
+  loginRequestSchema,
+  refreshRequestSchema,
+  acceptInviteRequestSchema,
+  type LoginRequest,
+  type RefreshRequest,
+  type AcceptInviteRequest,
+} from '@medro/shared';
 
 export const inviteUserRequestSchema = z.object({
   email: z.string().email().max(320),

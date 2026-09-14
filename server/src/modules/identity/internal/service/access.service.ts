@@ -292,6 +292,11 @@ export class FieldMask {
     return this.hidden.has(field);
   }
 
+  /** FR-01.4: visible but not editable for this role. */
+  isReadOnly(field: string): boolean {
+    return this.readOnly.has(field);
+  }
+
   get hasRestrictions(): boolean {
     return this.hidden.size > 0 || this.readOnly.size > 0;
   }

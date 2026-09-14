@@ -53,12 +53,12 @@ part of the integration run.
 Built feature by feature; each row closes with typecheck + lint + its Playwright
 pass green and a commit.
 
-**RESUME AT: feature 2 — app shell, auth and plumbing.**
+**RESUME AT: feature 3 — Leads.**
 
 | # | Feature | State |
 |---|---|---|
 | 1 | Design system: tokens, primitives, composites, Storybook | **Done** |
-| 2 | App shell, auth, API plumbing, FieldRenderer | Not started |
+| 2 | App shell, auth, API plumbing, FieldRenderer | **Done** |
 | 3 | Leads | Not started |
 | 4 | Deals (Kanban, record, forecast) | Not started |
 | 5 | Accounts & Contacts | Not started |
@@ -70,6 +70,63 @@ pass green and a commit.
 | 11 | Settings (admin console) | Not started |
 | 12 | Mobile pass | Not started |
 | 13 | E2E golden flows + polish | Not started |
+
+### Feature 2 — app shell, auth and plumbing (`web/`)
+
+- **Demo tenant** (`server/scripts/seed-demo.ts`, idempotent): Shami (Super Admin),
+  Priya (Sales Rep), Anita (Customer Success) — password `Medro-Demo-2026!` —
+  40 accounts, 54 contacts, 300 leads, 60 deals across Services / MedroWorks /
+  Renewal, 10 subscriptions, 80 tasks, 40 notes, 5 quotes. Everything is written
+  through the services, so scores, SLA timers, outbox events and audit rows are real.
+- **Plumbing:** Vite proxies `/api` to the web tier (same origin, no CORS). The
+  generated client runs over `authFetch`: a fresh `x-request-id` per call,
+  proactive refresh when the access token is stale, single-flight refresh + one
+  retry on 401, then session end → `/login?next=…&reason=expired`. Tokens sit in
+  localStorage with cross-tab sync — a documented trade-off; httpOnly cookies need
+  a server change. SSE is fetch-based so the bearer header goes with it, with
+  rotation on 401, backoff reconnect and a refetch on reconnect.
+- **Providers:** TanStack Query (only 5xx/network errors retry; mutation errors
+  toast with the request ref), react-intl with a typed `t()` (an unknown key fails
+  to compile), Radix tooltip, toasts, Sentry and OTel web — each enabled only when
+  its env var is set.
+- **Router:** public `/login`, `/accept-invite`; an authenticated layout whose
+  `beforeLoad` checks the token and prefetches `/me`; route error boundary with
+  retry and request ref; not-found with a way home.
+- **AppShell:** 56px rail that expands to a labelled nav (remembered), items
+  filtered by the `/me` capability map; 48px topbar with route title and search;
+  Ctrl+K and `/` open the command palette (navigate, theme, density, sign out);
+  skip link. **NotificationBell:** live unread count over SSE, popover centre
+  grouped by day, optimistic mark-read with rollback. **UserMenu:** theme
+  light/dark/system, density, sessions, sign out.
+- **Pages:** Login (shared `loginRequestSchema`, generic wrong-credentials message,
+  lockout message), Accept invite (shared `setPasswordFormSchema`, server field
+  errors mapped), Sessions & devices (optimistic remote sign-out with rollback),
+  Home (placeholder until the dashboards in feature 8).
+- **FieldRenderer / FormRenderer:** custom fields rendered from definitions with a
+  runtime Zod schema per field type; read-only fields are disabled and never sent.
+  No layouts table exists, so order is the definition `position` in a two-column grid.
+- **Backend additions (the UI needed them; nothing is mocked):**
+  - `GET /api/v1/fields?objectType=` — definitions any signed-in user may render,
+    with the FR-01.4 mask applied (hidden absent, read-only flagged).
+    `/admin/fields` stays `field.configure`-only.
+    `server/test/fields-read.integration.test.ts` (6).
+  - **Bug fix — the SSE notification stream never delivered a frame.**
+    `TenantContextInterceptor` collapsed every handler with `lastValueFrom`, which
+    waits for a completion an event stream never sends. It now subscribes inside
+    the tenant scope and forwards each value.
+    `tenant-context.interceptor.test.ts` (5) covers scope after await, streaming,
+    teardown, errors and pass-through. Server tests had called the controller
+    directly, so the HTTP path was never exercised.
+  - Auth request schemas moved to `packages/shared` (one definition, two consumers).
+- **Verification:** web `tsc` + `eslint` clean; server `tsc` clean. Playwright
+  `web/e2e/shell.spec.ts` **16/16** against the real web tier, worker and Vite:
+  login, wrong password, deep-link return, expired-token refresh with rotation,
+  invalid session → login, sign-out kills the refresh token, invite without token,
+  password policy, remote session sign-out (its token then 401s), theme/density
+  persistence, Ctrl+K and `/`, rail persistence, not-found, live SSE assignment
+  notification + mark all read, axe WCAG AA on login, shell and sessions in light
+  and dark. Server integration re-run after the interceptor change: security,
+  identity-auth, automation-notification, tenancy — 67/67.
 
 ### Feature 1 — `packages/design-system`
 

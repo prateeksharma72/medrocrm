@@ -5,7 +5,7 @@ import {
   type NestInterceptor,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { from, lastValueFrom, type Observable } from 'rxjs';
+import { Observable } from 'rxjs';
 import { isUuid, newId, type Uuid } from '../ids/uuidv7.js';
 import { runInTenantContext } from './tenant-context.js';
 
@@ -21,12 +21,12 @@ import { runInTenantContext } from './tenant-context.js';
  * header or a query parameter. Getting that wrong is how cross-tenant reads
  * happen.
  *
- * `lastValueFrom` collapses the handler's observable inside the
- * AsyncLocalStorage scope. Merely *creating* the observable inside the scope is
- * not enough: the work happens on subscription, and if that were to occur
- * outside, every query in the handler would throw `MissingTenantContextError`.
- * Collapsing here means this is not suitable for a streaming response — no
- * route streams today, and one that did would need its own scope handling.
+ * The handler observable is *subscribed* inside the AsyncLocalStorage scope.
+ * Merely creating it inside is not enough: the work happens on subscription,
+ * and if that occurred outside, every query in the handler would throw
+ * `MissingTenantContextError`. Values are forwarded as they arrive rather than
+ * collapsed to the last one, so a streaming response (the notification SSE
+ * stream, FR-13.1) flows instead of waiting for a completion that never comes.
  *
  * A request with no principal is passed straight through. That is not a hole:
  * it only happens on `@Public()` routes, and those either open their own scope
@@ -41,16 +41,16 @@ export class TenantContextInterceptor implements NestInterceptor {
 
     if (!principal) return next.handle();
 
-    return from(
-      runInTenantContext(
-        {
-          tenantId: principal.tenantId,
-          userId: principal.userId,
-          correlationId: correlationIdOf(request),
-          source: `${request.method} ${request.path}`,
-        },
-        async () => lastValueFrom(next.handle()),
-      ),
+    const scope = {
+      tenantId: principal.tenantId,
+      userId: principal.userId,
+      correlationId: correlationIdOf(request),
+      source: `${request.method} ${request.path}`,
+    };
+
+    // The returned subscription is the teardown: a closed client ends the handler's stream.
+    return new Observable<unknown>((subscriber) =>
+      runInTenantContext(scope, () => next.handle().subscribe(subscriber)),
     );
   }
 }

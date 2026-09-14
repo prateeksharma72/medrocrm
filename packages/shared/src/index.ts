@@ -13,3 +13,4 @@
  */
 export * from './events/envelope.js';
 export * from './events/catalogue.js';
+export * from './schemas/auth.js';

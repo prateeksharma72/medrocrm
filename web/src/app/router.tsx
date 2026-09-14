@@ -1,0 +1,106 @@
+import type { QueryClient } from '@tanstack/react-query';
+import { createRootRouteWithContext, createRoute, createRouter, Outlet, redirect } from '@tanstack/react-router';
+import { z } from 'zod';
+import { meQuery } from '../shared/auth/me';
+import type { MessageKey } from '../shared/i18n/messages';
+import { tokenStore } from '../shared/auth/tokens';
+import { AuthLayout } from './auth/AuthLayout';
+import { AcceptInvitePage } from './auth/AcceptInvitePage';
+import { LoginPage } from './auth/LoginPage';
+import { NotFound, RouteError } from './errors';
+import { HomePage } from './home/HomePage';
+import { SessionsPage, sessionsQuery } from './settings/SessionsPage';
+import { AppShell } from './shell/AppShell';
+
+export interface RouterContext {
+  readonly queryClient: QueryClient;
+}
+
+const rootRoute = createRootRouteWithContext<RouterContext>()({
+  component: Outlet,
+  notFoundComponent: NotFound,
+  errorComponent: RouteError,
+});
+
+// --- public ------------------------------------------------------------------
+
+const authLayout = createRoute({ getParentRoute: () => rootRoute, id: 'auth', component: AuthLayout });
+
+const loginSearch = z.object({
+  next: z.string().startsWith('/').optional().catch(undefined),
+  reason: z.enum(['expired']).optional().catch(undefined),
+});
+
+export const loginRoute = createRoute({
+  getParentRoute: () => authLayout,
+  path: '/login',
+  validateSearch: (search) => loginSearch.parse(search),
+  beforeLoad: ({ search }) => {
+    if (tokenStore.hasSession()) throw redirect({ to: search.next ?? '/' });
+  },
+  component: LoginPage,
+});
+
+export const acceptInviteRoute = createRoute({
+  getParentRoute: () => authLayout,
+  path: '/accept-invite',
+  validateSearch: (search) => z.object({ token: z.string().catch('') }).parse(search),
+  component: AcceptInvitePage,
+});
+
+// --- authenticated -----------------------------------------------------------
+
+export const appLayout = createRoute({
+  getParentRoute: () => rootRoute,
+  id: 'app',
+  beforeLoad: async ({ context, location }) => {
+    if (!tokenStore.hasSession()) {
+      throw redirect({ to: '/login', search: { next: location.href } });
+    }
+    // The capability map drives the nav and every conditional control.
+    await context.queryClient.ensureQueryData(meQuery);
+  },
+  component: AppShell,
+  errorComponent: RouteError,
+});
+
+export const homeRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/',
+  component: HomePage,
+  staticData: { title: 'nav.home' },
+});
+
+export const sessionsRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/settings/sessions',
+  loader: ({ context }) => context.queryClient.ensureQueryData(sessionsQuery),
+  component: SessionsPage,
+  staticData: { title: 'sessions.title' },
+});
+
+declare module '@tanstack/react-router' {
+  interface StaticDataRouteOption {
+    title?: MessageKey;
+  }
+  interface Register {
+    router: ReturnType<typeof createAppRouter>;
+  }
+}
+
+export const routeTree = rootRoute.addChildren([
+  authLayout.addChildren([loginRoute, acceptInviteRoute]),
+  appLayout.addChildren([homeRoute, sessionsRoute]),
+]);
+
+export function createAppRouter(queryClient: QueryClient) {
+  return createRouter({
+    routeTree,
+    context: { queryClient },
+    defaultPreload: 'intent',
+    // Loaders read through TanStack Query, which owns caching; the router only prefetches.
+    defaultPreloadStaleTime: 0,
+    defaultPendingMs: 150,
+    scrollRestoration: true,
+  });
+}

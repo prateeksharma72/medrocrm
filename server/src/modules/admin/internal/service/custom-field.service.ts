@@ -147,6 +147,7 @@ export class CustomFieldService {
       config: unknown;
       position: number;
       active: boolean;
+      helpText: string | null;
     }>
   > {
     return this.db.read('customField.list', async ({ db }) => {
@@ -168,6 +169,7 @@ export class CustomFieldService {
           config: customFieldDefinition.config,
           position: customFieldDefinition.position,
           active: customFieldDefinition.active,
+          helpText: customFieldDefinition.helpText,
         })
         .from(customFieldDefinition)
         .where(where)

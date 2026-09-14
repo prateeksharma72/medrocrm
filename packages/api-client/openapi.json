@@ -837,6 +837,31 @@
         }
       }
     },
+    "/api/v1/fields": {
+      "get": {
+        "operationId": "FieldsController_list",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "required": true,
+            "name": "objectType",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Fields"
+        ]
+      }
+    },
     "/api/v1/accounts": {
       "get": {
         "operationId": "AccountsController_list",
