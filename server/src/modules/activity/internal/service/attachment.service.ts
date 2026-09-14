@@ -123,6 +123,102 @@ export class AttachmentService {
   }
 
   /**
+   * Stores a file the system generated and records it as an attachment.
+   *
+   * Used by the quote PDF renderer (FR-07.3) and exports (FR-12.3). A generated
+   * file is an ordinary attachment on purpose: signed downloads, the 25 MB cap
+   * and retention then apply to it without a second mechanism.
+   *
+   * No principal: it runs in a worker, inside the tenant scope the job opened,
+   * and the caller has already decided the file should exist. `uploaded_by` is
+   * the user the work was done for, when there is one.
+   */
+  async storeGenerated(input: {
+    tenantId: string;
+    filename: string;
+    contentType: string;
+    body: Uint8Array;
+    uploadedBy?: string | null | undefined;
+    relatedType?: RelatedType | undefined;
+    relatedId?: string | undefined;
+  }): Promise<{ attachmentId: Uuid; storageKey: string; sizeBytes: number }> {
+    if (input.body.byteLength > MAX_ATTACHMENT_BYTES) {
+      // A generated file that big is a bug in the generator, not a user
+      // mistake — but the database CHECK would refuse the row anyway, and a
+      // clear error here beats a constraint violation after the upload.
+      throw new ValidationError([
+        {
+          field: 'body',
+          code: 'too_large',
+          detail: `Generated file exceeds ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB.`,
+        },
+      ]);
+    }
+
+    const stored = await this.storage.put({
+      tenantId: input.tenantId,
+      filename: input.filename,
+      contentType: input.contentType,
+      body: input.body,
+    });
+
+    const attachmentId = newId();
+
+    await this.db.transaction('attachment.storeGenerated', async (tx) => {
+      await tx.client.query(
+        `INSERT INTO attachment
+           (id, tenant_id, storage_key, filename, content_type, size_bytes,
+            uploaded_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          attachmentId,
+          tx.context.tenantId,
+          stored.storageKey,
+          input.filename,
+          input.contentType,
+          stored.sizeBytes,
+          input.uploadedBy ?? null,
+        ],
+      );
+
+      if (input.relatedType && input.relatedId) {
+        await tx.client.query(
+          `INSERT INTO attachment_link
+             (attachment_id, tenant_id, related_type, related_id, created_by)
+           VALUES ($1, $2, $3::related_type, $4, $5)`,
+          [
+            attachmentId,
+            tx.context.tenantId,
+            input.relatedType,
+            input.relatedId,
+            input.uploadedBy ?? null,
+          ],
+        );
+      }
+    });
+
+    return { attachmentId, ...stored };
+  }
+
+  /**
+   * A signed URL for an attachment, with no principal — for a worker that has
+   * already authorised the work, such as emailing an export link (FR-12.3).
+   */
+  async signedUrlFor(attachmentId: string): Promise<string> {
+    const result = await this.db.read('attachment.signedUrl', async ({ client }) =>
+      client.query<{ storage_key: string; filename: string }>(
+        `SELECT storage_key, filename FROM attachment
+          WHERE id = $1 AND deleted_at IS NULL`,
+        [attachmentId],
+      ),
+    );
+
+    const row = result.rows[0];
+    if (!row) throw new NotFoundError('Attachment', attachmentId);
+    return this.storage.presignDownload(row.storage_key, row.filename);
+  }
+
+  /**
    * A signed download URL.
    *
    * Short-lived and minted per request: a permanent URL would be an

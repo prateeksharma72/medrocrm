@@ -1,3 +1,4 @@
+import { qs } from '../../../../shared-kernel/http/query-schemas.js';
 import {
   Body,
   Controller,
@@ -20,13 +21,16 @@ import {
   streamChannelFor,
 } from '../service/notification.service.js';
 
-const preferenceSchema = z.object({
+/** NFR-04: every query is parsed. */
+export const notificationListQuerySchema = qs.object({ unread: qs.flag(), limit: qs.limit() });
+
+export const preferenceSchema = z.object({
   eventType: z.string().min(1).max(80),
   channel: z.enum(NOTIFICATION_CHANNELS),
   enabled: z.boolean(),
 });
 
-const markReadSchema = z.object({
+export const markReadSchema = z.object({
   ids: z.array(z.string().uuid()).max(200).optional(),
   all: z.boolean().optional(),
 });
@@ -55,13 +59,10 @@ export class NotificationsController {
   @RequirePermission('activity.read')
   async list(
     @CurrentUser() principal: SecurityPrincipal,
-    @Query('unread') unread?: string,
-    @Query('limit') limit?: string,
+    @Query() query: Record<string, unknown>,
   ) {
-    return this.notifications.list(principal, {
-      unreadOnly: unread === 'true',
-      limit: limit ? Number(limit) : undefined,
-    });
+    const { unread, limit } = notificationListQuerySchema.parse(query);
+    return this.notifications.list(principal, { unreadOnly: unread ?? false, limit });
   }
 
   @Get('unread-count')

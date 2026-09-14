@@ -27,6 +27,9 @@ export class NotificationEventHandlers {
       [DomainEventType.OpportunityClosed]: this.onOpportunityClosed,
       [DomainEventType.SubscriptionRenewalDue]: this.onRenewalDue,
       [DomainEventType.LeadConverted]: this.onLeadConverted,
+      [DomainEventType.QuoteSubmittedForApproval]: this.onQuoteSubmitted,
+      [DomainEventType.QuoteApproved]: this.onQuoteDecided,
+      [DomainEventType.QuoteRejected]: this.onQuoteDecided,
     };
   }
 
@@ -175,6 +178,58 @@ export class NotificationEventHandlers {
       title: 'Lead converted',
       relatedType: 'lead',
       relatedId: leadId,
+      sourceEventId: event.id,
+    });
+  };
+
+  /**
+   * FR-07.4: every eligible approver hears a quote is waiting. The ids arrive on
+   * the event because `notification` cannot read the identity tables.
+   *
+   * Related to the opportunity, not the quote: `related_type` is the closed set
+   * of CRM records the SPA can open, and a quote is opened from its deal.
+   */
+  private readonly onQuoteSubmitted: EventHandler = async (event, tx) => {
+    const { opportunityId, number, version, approverIds } = event.payload as {
+      opportunityId?: string;
+      number?: string;
+      version?: number;
+      approverIds?: unknown;
+    };
+    if (typeof opportunityId !== 'string' || !Array.isArray(approverIds)) return;
+
+    for (const userId of approverIds) {
+      if (typeof userId !== 'string') continue;
+      await this.notifications.createInTransaction(tx, {
+        userId,
+        eventType: 'quote.approval_requested',
+        title: `Quote ${number ?? ''} v${version ?? 1} needs approval`,
+        relatedType: 'opportunity',
+        relatedId: opportunityId,
+        sourceEventId: event.id,
+      });
+    }
+  };
+
+  /** FR-07.4: the requester hears the decision, with the comment when rejected. */
+  private readonly onQuoteDecided: EventHandler = async (event, tx) => {
+    const { opportunityId, number, version, requesterId, comment } = event.payload as {
+      opportunityId?: string;
+      number?: string;
+      version?: number;
+      requesterId?: string;
+      comment?: string | null;
+    };
+    if (typeof opportunityId !== 'string' || typeof requesterId !== 'string') return;
+
+    const approved = event.type === DomainEventType.QuoteApproved;
+    await this.notifications.createInTransaction(tx, {
+      userId: requesterId,
+      eventType: approved ? 'quote.approved' : 'quote.rejected',
+      title: `Quote ${number ?? ''} v${version ?? 1} ${approved ? 'approved' : 'rejected'}`,
+      body: comment ?? null,
+      relatedType: 'opportunity',
+      relatedId: opportunityId,
       sourceEventId: event.id,
     });
   };

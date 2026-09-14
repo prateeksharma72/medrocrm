@@ -1,3 +1,4 @@
+import { qs } from '../../../../shared-kernel/http/query-schemas.js';
 import { Body, Controller, Get, HttpCode, Inject, Post } from '@nestjs/common';
 import { TenantDb } from '../../../../shared-kernel/db/tenant-db.js';
 import { AuditWriter } from '../../../../shared-kernel/audit/audit.writer.js';
@@ -12,6 +13,12 @@ import {
 } from '../../dto/lead.dto.js';
 import { AssignmentService } from '../service/assignment.service.js';
 import { ScoringService } from '../service/scoring.service.js';
+
+/** NFR-04: the scoring preview's body, bounded. */
+export const scorePreviewSchema = qs.object({
+  fields: qs.record().optional(),
+  engagementCounts: qs.numberRecord().optional(),
+});
 
 /**
  * Lead configuration: sources, scoring rules and assignment rules.
@@ -198,10 +205,7 @@ export class LeadRulesController {
   @HttpCode(200)
   @RequirePermission('lead.read')
   async previewScore(@Body() body: unknown) {
-    const input = (body ?? {}) as {
-      fields?: Record<string, unknown>;
-      engagementCounts?: Record<string, number>;
-    };
+    const input = scorePreviewSchema.parse(body ?? {});
 
     return this.scoring.preview({
       leadId: 'preview',

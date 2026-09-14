@@ -14,6 +14,10 @@ import { LeadModule } from '../modules/lead/index.js';
 import { IdentityModule } from '../modules/identity/index.js';
 import { NotificationModule } from '../modules/notification/index.js';
 import { PipelineModule } from '../modules/pipeline/index.js';
+import { QuoteModule } from '../modules/quote/index.js';
+import { ReportingModule } from '../modules/reporting/index.js';
+import { SearchModule } from '../modules/search/index.js';
+import { DataModule } from '../modules/data/index.js';
 import { readConfig } from './config.js';
 import { HealthController } from './health.controller.js';
 import { AdaptersModule } from './adapters.module.js';
@@ -69,6 +73,10 @@ const bootConfig = readConfig();
     // called by none.
     AutomationModule,
     AuditModule,
+    QuoteModule,
+    ReportingModule,
+    SearchModule,
+    DataModule,
     // Finally the ports, which bind what the modules above declared (the
     // Account 360 panels, the FR-04.9 task creator).
     PortsModule,

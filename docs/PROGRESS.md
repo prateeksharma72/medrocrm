@@ -7,7 +7,7 @@ end of every task, in the same commit as the work.
 for requirement status. This file covers the things that have no FR: the
 foundation, the decisions taken while building it, and what remains unproven.
 
-Last updated: 2026-09-11 — end of "FR-05, FR-08, FR-13 and FR-14: activities, automation, notifications, audit".
+Last updated: 2026-09-14 — end of "Day 5: quotes and approval, reporting, search, import/export, security pass, API client".
 
 ---
 
@@ -16,596 +16,310 @@ Last updated: 2026-09-11 — end of "FR-05, FR-08, FR-13 and FR-14: activities, 
 | Area | State |
 |---|---|
 | Monorepo scaffold | Done |
-| Shared kernel | Done — security principal, list query, custom fields, audit writer, business hours |
-| Migrations 0001–0015 | Done, apply cleanly to an empty database |
-| Nest bootstrap (web + worker) | Done, both roles boot; 132 routes mapped |
-| Module boundary enforcement | Done, failure demonstrated |
+| Shared kernel | Done — security principal, list query, custom fields, audit writer, business hours, **HTTP security (request id, rate limit, UUID params, query schemas)** |
+| Migrations | 27 files (12 added on Day 5), forward-only, apply cleanly to an empty database |
+| Nest bootstrap (web + worker) | Done, both roles boot; **155 operations on 126 paths** |
+| Module boundary enforcement | Done, lint clean |
 | MVP scope | Recorded in CLAUDE.md as law; cut FRs marked `DEFERRED` |
 | `identity` (FR-01.1/.4/.5/.6) | Done |
-| `admin` (FR-12.4, FR-16.1 subset) | Done |
-| `lead` (FR-02) | Done for the MVP subset — see the index for the four `WIP` rows |
-| `account` (FR-03) | Done for the MVP subset — 360 view, hierarchy, sharing, consent, subscriptions |
-| `pipeline` (FR-04, FR-09.5) | Done — board, gated stage moves, line items, forecast, quotas, handoff |
-| `activity` (FR-05) | Done — timeline, calls, notes, attachments, tasks, playbooks |
-| `automation` (FR-08 subset) | Done — typed rules, execution log, dry run |
-| `notification` (FR-13.1/13.2) | In-app (SSE) and email digest; push and Slack cut |
-| `audit` (FR-14.1/14.2) | Done — searchable log, field history, 3-year retention |
-| Other feature modules | Not started |
+| `admin` (FR-12.4, FR-16.1 subset) | Done — plus quote branding |
+| `lead` (FR-02) | Done for the MVP subset; FR-02.2's CSV channel now exists through `data` |
+| `account` (FR-03) | Done — subscription MRR now priced from the price book |
+| `pipeline` (FR-04, FR-09.5) | Done — `QuoteSent` sets the deal amount and stage |
+| `activity` (FR-05) | Done |
+| `automation` (FR-08 subset) | Done |
+| `notification` (FR-13.1/13.2) | In-app and email; quote approval events added |
+| `audit` (FR-14.1/14.2) | Done |
+| **`quote` (FR-07.1–07.4, 07.5 partial)** | **Done** — price book, tax, builder, versions, approval, Chromium PDF |
+| **`reporting` (FR-09.1, FR-09.2)** | **Done** for Founder/Rep/CSM and nine reports; XLSX export not built |
+| **`search` (FR-12.1)** | **Done** — five object types, ACL per group; proven at 50k, not 1M |
+| **`data` (FR-12.2, FR-12.3)** | **Done** for lead import and four-object export |
+| **Security pass (NFR-04)** | Application controls done; infrastructure controls are Terraform's |
+| **OpenAPI + `packages/api-client`** | **Done** — generated, committed, smoke-tested |
 | Web SPA | Empty scaffold |
 
-**Tests: 181 unit + 381 integration, all passing.** The three performance tests
-(50k leads, 20k open deals, 500k activities) are part of the integration run,
-not separate benchmarks.
+**Tests: 204 unit + 474 integration + 5 api-client.** The performance tests
+(50k leads, 20k open deals, 500k activities, 20k deals + 20k leads for
+dashboards, 50k leads for search) are part of the integration run.
 
 ---
 
-## What exists
+## What was built on Day 5
 
-### Shared kernel — `server/src/shared-kernel/`
+### `quote` — FR-07.1 to FR-07.5
 
-Tenant context and tenant-scoped database, pools, outbox
-(publish/relay/consumer/registry), UUIDv7, money, RFC 9457 problem details,
-security principal and scope algebra, the list-query contract (keyset paging +
-the TAD 2.9 filter DSL + `cf.<key>`), the custom-field engine, the audit writer,
-`di/tokens.ts`, and — added this task — **`time/business-hours.ts`**:
-`addBusinessMinutes`, `businessMinutesBetween` and `isWithinBusinessHours` over
-a territory calendar, using `TZDate` so the arithmetic happens in the
-territory's zone and the stored value is still UTC (TAD 3.1 forbids doing this
-in SQL).
+- **`PriceBookService`** — products in two families (Services, MedroWorks),
+  prices per currency versioned by `effective_from`/`effective_to`, volume tiers,
+  plan minimums, tax rules. **A missing price in a currency is an error, never a
+  conversion.** Implements `account`'s `PlanPricing` port, bound in
+  `PortsModule` through `ModuleRef` because `quote` imports `account`.
+- **`QuoteService`** — quote numbers per tenant per year under an advisory lock;
+  lines from the price book (a plan below its floor becomes one minimum-charge
+  line); quote and line discounts apportioned **before** tax; GST split into
+  CGST/SGST with the rounding paisa on the last component; tax-inclusive display
+  extracts tax. **A sent quote is never edited** — the edit is version+1, and
+  sending it supersedes the previous version. Editing an approved quote returns
+  it to draft. Sending publishes `QuoteSent`; `pipeline` applies the amount and
+  moves the deal forward to Proposal Sent / Proposal, ignoring an older
+  version's late event.
+- **Approval (FR-07.4)** — every active rule is evaluated and every trigger
+  reported (effective discount = the larger of the quote discount and any line
+  discount; Services > ₹10L base). Pending blocks send; nobody approves their own
+  request; approvers and the requester are notified through `cg-notification`.
+- **PDF (ADR-10)** — rendered in the worker on `QuoteSent`, through headless
+  Chromium behind `PDF_RENDERER`, with every network request aborted so a
+  template cannot fetch anything. Stored through the storage port as
+  `QUO-2026-0001-v1.pdf`; idempotent on redelivery.
+- **`ProposalService` (FR-07.5, partial)** — a SOW template's sections merged
+  from the quote with values escaped, rendered to PDF, missing fields reported.
+  No DOCX, no template editor.
 
-### `lead` — FR-02
+Routes: `/price-book`, `/quotes`, `/quotes/:id`, `/quotes/:id/{send,approval,pdf,preview.png,proposal}`, `/approvals/pending`.
 
-Ten services behind one public `index.ts`:
+### `reporting` — FR-09.1, FR-09.2
 
-- **`LeadService`** — creation with the FR-02.1 mandatory rules returned as
-  field-level errors, the status machine, qualification, manager reassignment,
-  soft delete, tags.
-- **`DedupeService`** — one UNION query running four strategies: exact email,
-  E.164 phone (libphonenumber-js), company domain (free-email domains excluded),
-  and `pg_trgm` similarity on name+company at ≥ 0.6. Email and phone block;
-  domain and fuzzy only warn. "Create anyway" is manager-only.
-- **`MergeService`** — field-by-field survivorship over an allow-list; emails,
-  phones, tags and engagement rows re-parented by UPDATE rather than copied; the
-  losing id kept as a redirect (`merged_into_id`); both ids audited. Activities
-  and tasks re-parent the same way once FR-05 creates those tables.
-- **`AssignmentService`** — ordered rules, Redis `INCR` round-robin, open-lead
-  caps applied *before* the counter walks the pool, source→owner, manager
-  override; every decision audited with the `rule_id` that made it. A
-  simulator endpoint answers "who would get this?" without writing.
-- **`SlaService`** — per-source policy, territory business hours with holidays,
-  delayed jobs at 50 % and 100 % of the budget, cleared by the owner's first
-  logged activity, `SlaBreached` published on expiry.
-- **`ScoringService`** — the Appendix B rule table, an allow-listed JSON
-  condition interpreter (ADR-07: no `eval`), ICP and engagement buckets capped
-  at 50 each, a breakdown and a history row per recomputation.
-- **`ConversionService`** — one transaction creating contact + account +
-  opportunity through `account` and `pipeline`'s **public** services, with the
-  BANT snapshot copied onto the deal and the FX rate snapshotted.
-- **`LeadListService`** — the six built-in views plus saved views, `$me` and
-  `$myTeam` placeholders, the record ACL composed into the same predicate.
-- **`BulkService`** — assign/status/tag/delete as BullMQ jobs with `bulk_job`
-  as the durable progress record and a partial-failure summary.
-- **`InboundService`** — the public webhook, per-form API key and honeypot, the
-  raw payload landed in `integration_inbound_event` and **committed before**
-  processing, so a failure is visible and retryable rather than rolled back.
+- **Read models as RLS tables, rebuilt hourly per tenant** — see the decision
+  below for why these are not materialised views. `report_lead_funnel_daily`,
+  `report_pipeline_daily`, `report_activity_daily`, `report_mrr_monthly`,
+  `report_sla_daily`, and `report_refresh` for the "data as of" stamp.
+- **`DashboardService`** — Founder (pipeline by line, weighted forecast vs
+  quota, win rate, top 10 deals, SLA breaches), Rep (tasks due/overdue, my
+  pipeline, activity vs meetings target), CSM (trial funnel, renewals due in
+  90 days, subscription health). Filters: date, owner, pipeline, territory.
+- **`ReportService`** — lead funnel, stage conversion and velocity, win/loss by
+  reason and competitor, activity per rep, SLA compliance, pipeline coverage,
+  MedroWorks trial-to-paid, MRR movement, territory performance. Every
+  aggregate ANDs the reader's record ACL on the owner columns it summarises.
+- CSV export runs through `POST /exports` so it gets FR-12.3's cap, watermark
+  and audit.
 
-Routes (27 of the 61 the app maps): `/leads`, `/leads/:id`,
-`/leads/:id/{status,qualification,reassign,merge,convert,score-history}`,
-`/leads/:id/tags/:tagId`, `/leads/tags`, `/leads/bulk`, `/leads/bulk/:jobId`,
-`/leads/views`, `/leads/views/:key`, `/inbound/leads`, `/inbound/failures`,
-`/inbound/failures/:id/retry`, `/inbound/forms`, and under `/admin/lead`:
-`sources`, `scoring-rules`, `scoring-rules/preview`, `assignment-rules`,
-`assignment-rules/simulate`. SLA policies have no admin route yet — they are
-seeded and read, not edited.
+Routes: `/dashboards/:role`, `/reports`, `/reports/:key`.
 
-### `account` — FR-03
+### `search` — FR-12.1
 
-Four services behind one public `index.ts`:
+Generated `search_vector` columns with GIN indexes on lead, contact, account,
+opportunity and note (notes from tag-stripped HTML), trigram indexes on names.
+**Two-phase per group:** the token/email match first, the trigram typo fallback
+only when that under-fills. Notes are visible exactly when their parent record
+is. User input is reduced to letters and digits before it becomes a tsquery.
 
-- **`AccountService`** — the record, domains, the parent/child hierarchy with an
-  open-deal roll-up, territory, sharing and soft delete. A domain collision
-  comes back as a **merge suggestion** rather than a 409: FR-03.1 asks for one,
-  and the common legitimate case is a subsidiary or a rebrand. What is never
-  allowed is moving a domain off the account that already answers for it,
-  because that silently re-points every future conversion.
-- **`ContactService`** — contacts with an account (inline-creatable), buying
-  role, E.164 phones and tenant-unique channels, plus consent per channel with
-  its lawful basis and `assertContactable`, the FR-03.7 gate anything that sends
-  has to pass. It throws with the reason rather than returning a bare false.
-- **`SubscriptionService`** — MedroWorks subscriptions, the MRR formula, and the
-  daily renewal sweep that publishes `SubscriptionRenewalDue` 90 days out.
-- **`AccountViewService`** — the 360, assembled from panels that other modules
-  register.
+Route: `/search?q=&types=&limit=`.
 
-Routes: `/accounts`, `/accounts/:id` (`?view=full` for the 360),
-`/accounts/:id/{panels/:key,children,shares,engagements}`, `/contacts`,
-`/contacts/consent-report`, `/contacts/:id/{consent,contactable}`,
-`/contacts/roles`, `/subscriptions`, `/subscriptions/quote`.
+### `data` — FR-12.2, FR-12.3
 
-### `pipeline` — FR-04, FR-09.5
+- **Import** — CSV (papaparse) and XLSX (exceljs); upload returns headers,
+  sample rows and a suggested mapping; preview maps the first 50 rows with
+  duplicate detection and counts errors across the whole file; saved mappings;
+  run in 1,000-row chunks with an `import_row` ledger so a retried job resumes
+  and never creates twice; skip / update / merge; an error file naming
+  spreadsheet row numbers; rollback that soft-deletes created leads, restores
+  updated ones and reports merges as not reversible. Every row goes through
+  `LeadService.create`.
+- **Export** — leads, contacts, accounts, opportunities or any report; the
+  requester's record ACL; 200 rows without `export.bulk`; an `exported_by`
+  watermark on every row; an audit entry; the file in object storage behind a
+  24-hour signed link, emailed.
 
-- **`OpportunityService`** — the record, `amount_base` snapshotted with its FX
-  rate, the list, and the Stale Deals view measured against each stage's own
-  `stagnation_days` (14 services, 7 MedroWorks trial).
-- **`StageService`** — gated moves. A refusal carries the **whole** list of what
-  is missing: required fields and unticked exit-checklist items together. Every
-  move writes `opportunity_stage_history` with the hours spent in the stage it
-  left, and closing generates the FR-04.9 handoff summary.
-- **`LineItemService`** — FR-04.8. Adding a line item derives `amount` and sets
-  `amount_locked`, which is what `update` reads to refuse a manual amount;
-  removing the last one unlocks it.
-- **`BoardService`** — the Kanban board, every stage with its cards and totals.
-- **`ForecastService`** — weighted pipeline by month or quarter, commit versus
-  upside, and quota attainment with the manager roll-up.
-- **`CatalogService`** — the minimal `product` and `competitor` tables FR-04.8
-  and FR-04.5 need.
+Routes: `/imports`, `/imports/:id`, `/imports/:id/{preview,run,rollback}`, `/import-mappings`, `/exports`, `/exports/:id`.
 
-Routes: `/opportunities` (+ `/stale`), `/opportunities/:id/{stage,
-stage-requirements,history,handoff,line-items}`, `/pipelines/:key/board`,
-`/forecast`, `/quotas` (+ `/attainment`), `/admin/pipeline/{products,
-competitors}`.
+### Security pass — NFR-04
 
-### `activity` — FR-05
+The web tier's middleware order is the security model, written out in
+`bootstrap/web.ts`: request id → access log → helmet (deny-all CSP, HSTS, no
+`x-powered-by`) → CORS allowlist from `CORS_ORIGINS` (wildcards refused at boot)
+→ per-IP and per-token Redis rate limits (fail open, token hashed) → guards →
+the global UUID param pipe → the problem-details filter. A `RequestAwareLogger`
+stamps the request id on every line (JSON in production). Every query and body
+is Zod-parsed — enforced by a test. CI fails on high/critical advisories.
 
-- **`ActivityService`** — the unified timeline. `activity` is partitioned
-  monthly by `occurred_at`, and a page is a **UNION of two index-driven
-  halves**: rows that belong to the record directly, and rows reached through
-  `activity_link` (a call with a contact is also a call about their account).
-  Composing that as `OR EXISTS` would cost the index.
-- **`TaskService`** — tasks, reminders as durable rows, and an RRULE subset.
-  Completing a task can log its activity in the same transaction, and creates
-  the next occurrence when the task recurs.
-- **`PlaybookService`** — offsets resolved as **business days in the assignee's
-  calendar**, so "day 2" of a Thursday cadence is not Saturday.
-- **`NoteService`** — DOMPurify on the server, @mentions resolved against real
-  users, pinning.
-- **`AttachmentService`** — presigned PUT/GET against S3 (MinIO locally); bytes
-  never pass through the API tier.
+### OpenAPI and `packages/api-client`
 
-Routes: `/activities/timeline/:relatedType/:relatedId`, `/activities/calls`,
-`/activities/meetings`, `/activities/notes`, `/activities/attachments`,
-`/tasks`, `/tasks/:id/complete`, `/playbooks`, `/playbooks/apply`.
-
-### `automation` — FR-08, MVP subset
-
-A typed trigger, an equality filter over a closed set of keys, and a typed
-action. No expression language and nothing a user authors that gets evaluated,
-which is why ADR-07 is trivially satisfied rather than carefully defended.
-
-`uq_automation_execution (rule_id, event_id)` is both the execution log FR-08.3
-asks for and the idempotency guard — one place, so the two cannot disagree.
-`processed_event` already stops an event being consumed twice by the group, but
-it cannot help with an event that legitimately arrives more than once, and the
-renewal sweep republishes daily by design.
-
-Routes: `/admin/automation/rules`, `/admin/automation/rules/:id/enabled`,
-`/admin/automation/dry-run`, `/admin/automation/executions`.
-
-### `notification` — FR-13.1, FR-13.2
-
-In-app over SSE (one Redis channel per user, so a worker's write reaches a
-browser on another web instance) and email through a `MailSender` adapter. A
-preference row is an **override**; its absence means the catalogue default
-applies, so adding a notification type never needs a back-fill.
-
-Urgency decides the digest, not the channel: an SLA breach and an @mention are
-emailed at once, everything else waits fifteen minutes and arrives as one
-message.
-
-Routes: `/notifications`, `/notifications/stream`, `/notifications/unread-count`,
-`/notifications/read`, `/notifications/preferences`.
-
-### `audit` — FR-14.1, FR-14.2
-
-Read-only. The writer stays in the shared kernel because an audit entry must
-commit with the change it records. Field history is derived from the
-`before`/`after` pairs already stored. Retention is a partition DROP, run by
-`activity`'s maintenance job — one schedule for one operation.
-
-Routes: `/admin/audit`, `/admin/audit/field-history/:objectType/:objectId`.
-
-### Partitioning, and the boot guard
-
-`activity` and `audit_event` are partitioned monthly. A job keeps three months
-ahead; a **startup check refuses to boot** when the current month is missing.
-
-The second guard is the important one. An INSERT with no matching partition is
-an error, so a database that rolls into an unprovisioned month stops accepting
-activity at midnight on the 1st — a cron problem presenting as a total outage,
-with an error message ("no partition of relation activity found for row") that
-does not read like a scheduling problem at 2 a.m. A deployment that fails with a
-readable sentence is a far better outcome.
-
-The maintenance job runs on the **migrate** pool: creating a partition is DDL
-and `crm_app` holds no CREATE on the schema by design (TAD 3.9).
-
-### The two ports, and why they exist
-
-**Both ports declared on Day 3 now have real implementations, and neither
-declaring module changed a line to get them.** `activity` fills the 360's
-timeline tab and creates FR-04.9's onboarding tasks — which until today were
-recorded on the handoff summary and never created. That is the test of whether
-a seam was real.
-
-`account` needs opportunities for its 360 and its roll-up; `pipeline` needs
-contacts for its handoff. Left as direct imports that is a module cycle, and
-ADR-01's boundaries would have been enforced in one direction only.
-
-So the dependency runs **one way** — `pipeline` imports `account`, the way an
-opportunity carries an `account_id` — and the other direction is inverted
-through two ports bound in `bootstrap/ports.module.ts`:
-
-- **`ACCOUNT_PANELS`** (declared by `account`, implemented by `pipeline`) — the
-  360's opportunities tab and the open-deal roll-up. Day 4's `activity` module
-  registers a `timeline` provider into the same array and the 360 gains a tab
-  with no change to `account` at all.
-- **`TASK_CREATOR`** (declared by `pipeline`) — FR-04.9's onboarding tasks.
-  Tasks belong to `activity` (FR-05.4), so today the binding records the
-  requested set on the handoff summary and returns no ids. Deliberately not a
-  fake success: an invented task id would be a dangling reference the moment
-  real tasks exist.
-
-### Database
-
-Fifteen migrations. This task added `activity_core` (the partitioned `activity`
-table, links, tasks, reminders, playbooks, notes, attachments),
-`automation_rules`, `notification_core` and `activity_seed` (the call-outcome
-and task-type picklists, two playbooks and six automation rules).
+`pnpm api:generate` boots the web app without listening, takes every mounted
+route from `@nestjs/swagger`, and fills request bodies and query parameters from
+the Zod schema each handler actually parses (found in the controller source,
+imported from where it is defined). It fails on any schema it cannot resolve.
+`openapi.json` is committed; `openapi-typescript` generates
+`src/generated/schema.d.ts`; `createApiClient` is a thin fetch wrapper typed on
+paths, path/query parameters and bodies, returning `ApiError` with the problem
+document. Response bodies are `unknown` until the server declares response
+schemas.
 
 ---
 
-## The seeded rules
+## The seeded price book (FR-07.1)
 
-### Assignment (FR-02.7) — first match wins, in `position` order
+| Family | Code | Product | Kind | Unit | Prices |
+|---|---|---|---|---|---|
+| Services | SVC-JAVA-SR | Senior Java Engineer | rate card | day | INR 18,000 · AED 850 · USD 230 |
+| Services | SVC-DEVOPS | DevOps Engineer | rate card | day | INR 16,000 · AED 750 · USD 205 |
+| Services | SVC-ML | ML Engineer | rate card | day | INR 22,000 · AED 1,000 · USD 280 |
+| Services | SVC-PKG-SITE | Landing Site | fixed package | fixed | INR 2,50,000 · AED 11,000 |
+| Services | SVC-PKG-MVP | MVP Application | fixed package | fixed | INR 18,00,000 · AED 82,000 |
+| Services | SVC-RETAINER | Engineering Retainer | retainer | month | INR 4,00,000 · AED 18,000 |
+| MedroWorks | MW-PLAN-GROWTH | Growth | plan | employee-month | INR 199, min 4,999, **149 from 150 employees** · AED 9, min 225, 7 from 150 |
+| MedroWorks | MW-PLAN-FOUNDING | Founding Partner | plan | month | INR 2,999 flat |
+| MedroWorks | MW-ADD-IMPL | Implementation | add-on | fixed | INR 75,000 |
+| MedroWorks | MW-ADD-MIGRATION | Data Migration | add-on | fixed | INR 50,000 |
+| MedroWorks | MW-ADD-TRAINING | Training | add-on | day | INR 25,000 |
 
-| Pos | Rule | Line | Territory | Source | Strategy | Cap |
-|---|---|---|---|---|---|---|
-| 1 | MedroWorks trial sign-ups to Customer Success | any | any | MedroWorks Trial | round_robin | — |
-| 2 | MedroWorks — India round robin | medroworks | India | any | round_robin | 50 |
-| 3 | MedroWorks — UAE round robin | medroworks | UAE | any | round_robin | 50 |
-| 4 | Services — India round robin | services | India | any | round_robin | 50 |
-| 5 | Services — UAE round robin | services | UAE | any | round_robin | 50 |
-| 99 | Everything else — round robin | any | any | any | round_robin | 100 |
-
-Rule 1 is the FRD's "ownership by source" case and sits above the territory
-rules because a trial sign-up is a different motion from an outbound lead.
-Position 99 exists so an unroutable lead still gets an owner: a lead nobody owns
-is a lead nobody touches, and the SLA clock runs either way.
-
-### Scoring (FR-02.9) — FRD Appendix B, each bucket capped at 50
-
-| Bucket | Key | Points | Condition |
-|---|---|---|---|
-| icp | employee_count_band | 20 | `cf.employee_count` between 50 and 500 |
-| icp | target_industry | 10 | `cf.industry` in IT services, manufacturing, BFSI, retail, healthcare |
-| icp | territory_in_ae | 10 | `territory_code` in IN, AE |
-| icp | decision_maker_contact | 10 | `authority` present |
-| engagement | email_reply | 15 | event `email_reply` |
-| engagement | meeting_booked | 20 | event `meeting_booked` |
-| engagement | trial_activated | 20 | event `trial_activated` |
-| engagement | email_open | 2 (cap 10) | event `email_open` |
-| engagement | pricing_page_visit | 5 | event `pricing_page_visit` |
-| engagement | unsubscribe | −50 | event `unsubscribe` |
-
-`unsubscribe` at −50 is the Appendix B value, and with the bucket floored at 0
-it zeroes engagement without touching the ICP half — a lead that opted out is
-cold, not disqualified as a company.
-
-### SLA (FR-02.8) and the source taxonomy (FR-02.3)
-
-| Pos | Policy | Source | First touch |
-|---|---|---|---|
-| 1 | MedroWorks trial sign-up | MedroWorks Trial | 60 business minutes |
-| 2 | Inbound website | Website | 120 |
-| 3 | Inbound email | sales@ email | 120 |
-| 4 | Inbound (any) | Inbound | 120 |
-
-Outbound, Partner, Marketplace, Referral and Event have no policy on purpose —
-FR-02.8 sets SLAs on *inbound* response, and an outbound lead is governed by the
-sequence cadence. There is a test that says so.
-
-| Source | Sub-sources |
-|---|---|
-| Inbound | Website, sales@ email |
-| Outbound | Apollo India, Apollo UAE, LinkedIn |
-| Partner | Databricks, SAP BTP, Snowflake |
-| Marketplace | Clutch, GeM, Upwork |
-| Product | MedroWorks Trial |
-| Referral, Event | — (admin-addable) |
+Tax: India GST 18% (CGST 9 + SGST 9), UAE VAT 5%, US none. Approval rules:
+discount above 15% (any line of business), Services quote above ₹10,00,000 base;
+both approved by Sales Manager or Super Admin. All effective 2026-01-01. The
+149 volume rate is still the assumption flagged in `pricing.ts` (Open question Q4).
 
 ---
-
-### Automation rules (FR-08) — first match wins, in `position` order
-
-| Trigger | Pos | Rule | Filter | Action |
-|---|---|---|---|---|
-| `lead.created` | 1 | MedroWorks trial → Customer Success | source `product`, sub-source `product_medroworks_trial` | assign (role round robin) |
-| `lead.created` | 2 | MedroWorks trial → trial playbook | sub-source `product_medroworks_trial` | apply_playbook `medroworks_trial` |
-| `lead.created` | 3 | Any inbound source → inbound playbook | source `inbound` | apply_playbook `inbound_follow_up` |
-| `deal.idle` (14 d) | 1 | Idle deal → task for the owner | — | create_task, due in 1 day |
-| `deal.idle` (14 d) | 2 | Idle deal → tell the manager | — | notify manager |
-| `lead.sla_breached` | 1 | SLA breached → tell the manager | — | notify manager, urgent |
-
-`assign` names a **role**, not a person: a rule that names a user stops working
-the day they leave, and that failure is silent.
-
-### Playbooks (FR-05.5)
-
-| Playbook | Steps | Business-day offsets |
-|---|---|---|
-| Inbound follow-up | Call · intro email · second call · LinkedIn · final attempt | 0, 1, 3, 5, 7 |
-| MedroWorks trial | Welcome call · guided setup · usage check-in · conversion | 0, 2, 5, 10 |
-
-The MedroWorks cadence is the FRD's day 0 / 2 / 5 / 10. Both resolve against the
-assignee's territory calendar, so no step lands on a Sunday or at 02:00.
 
 ## What is proven, and by which test
 
-119 unit tests and 216 integration tests, the latter against real PostgreSQL 16
-and Redis 7 via Testcontainers.
+Carried forward, all still passing: tenancy and RLS, outbox fan-out and
+exactly-once effects, inbound idempotency, migration immutability, FR-01,
+FR-02, FR-03, FR-04, FR-05, FR-08, FR-13, FR-14 and the scheduled-job suite.
 
-Carried forward: tenancy and RLS, outbox fan-out and exactly-once effects,
-inbound idempotency (FR-10.2), migration immutability, and the whole of FR-01
-and FR-12.4 from the previous two tasks.
-
-Added this task, one test per acceptance criterion, each named by its FR ID —
-`grep -rn "FR-02.7" server/test` finds them. Highlights rather than the full
-list:
+Added on Day 5 — `grep -rn "FR-07.4" server/test` finds them:
 
 | FR | What the tests pin down |
 |---|---|
-| FR-02.1 | Each mandatory rule refused separately, with the failing field named so a form can attach the error; an unparseable email is a *different* error from a missing one |
-| FR-02.3 | Two levels only, sub-sources point at a parent, `campaign` is one free-text field and not a UTM table |
-| FR-02.4 | All four strategies; a free-email domain never becomes a key; a different person at the same company is not a fuzzy match; Create-anyway is manager-only |
-| FR-02.5 | Survivorship takes only the chosen fields, children re-parent, the losing id redirects, both ids audited, a merged lead cannot merge again |
-| FR-02.6 | `New → Converted` blocked; Unqualified needs a reason *and the database agrees*; Nurture stores its revisit date |
-| FR-02.7 | 30 leads across 3 reps assign 10 each; a capped rep is skipped; first match wins; every assignment names its `rule_id` |
-| FR-02.8 | The deadline uses business hours, not wall clock; an owner touch clears the timers; a touched lead cannot then breach; outbound has no SLA |
-| FR-02.9 | Buckets cap independently; the email-open cap holds; an unknown operator scores zero rather than throwing |
-| FR-02.11 | All six built-in views; `$me` resolves to the caller; an invalid saved filter is refused at save time; a personal view is not visible to another user |
-| FR-02.12 | Qualified is blocked until all four BANT fields are set; the snapshot on the opportunity does not move when the lead is edited afterwards |
-| FR-02.13 | A second lead from the same domain attaches to the existing account; converting twice is refused; the amount converts to INR with the rate snapshotted |
-| FR-02.14 | Claiming a job twice returns null, so a retry is safe; partial failures are recorded per record |
-| FR-02.16 | A honeypot submission is accepted but never becomes a lead; per-form routing skips the assignment rules |
-| FR-01.4 | The IDOR tests now run against the **real** `lead` table — `stub_lead` is dropped |
+| FR-07.1 | Both families seeded; the Growth tier applies at exactly 150; subscription MRR comes from the price row (its id is returned); a date before `effective_from` finds no price; a missing AED price is refused, not converted |
+| FR-07.2 | India: GST 18% split into equal CGST/SGST; UAE: AED + VAT 5% with the INR base snapshotted at the quote's rate; US: USD, no tax; tax-inclusive extracts tax and reports a pre-tax net |
+| FR-07.3 | Lines, discounts, validity, terms and milestones stored; milestones must total 100%; an edit after send is version 2 and version 1 stays unchanged, then superseded; the deal gets the amount and moves to Proposal Sent; an older version's late event does not overwrite a newer amount; the PDF is stored once on redelivery with the version in the filename; a real Chromium render produces a PDF and a PNG |
+| FR-07.4 | A 20% quote discount, a 16% line discount and a ₹18L Services quote each go to approval; send is blocked while pending; self-approval refused; a rep has no approve permission; approve → sendable; reject needs a comment and returns the quote for editing; editing an approved quote re-triggers approval; approvers and requester notified |
+| FR-07.5 | SOW fields merged and HTML-escaped (`<script>` never survives); missing merge fields reported |
+| FR-09.1 | Founder, Rep and CSM payloads against a hand-worked fixture; a rep's dashboard never includes another team's deals, even when asking by owner id; every dashboard under 3 s at 20k deals + 20k leads with plan assertions |
+| FR-09.1 | The hourly rebuild, through its outer entry point, writes rows for **both** seeded tenants and replaces rather than appends |
+| FR-09.2 | Each of the nine reports against the fixture; a date filter narrows to nothing; a rep's report contains only what they can see; unknown report is a 404; CSV neutralises spreadsheet formulas |
+| FR-12.1 | Grouped results across five objects; prefix typeahead; a misspelt account still matches; email exact match; a rep sees neither another team's lead nor a note on it; a shared account is searchable; tsquery syntax cannot break the query; plan uses `idx_lead_search`; p95 under 500 ms at 50k leads |
+| FR-12.2 | Upload, suggested mapping, XLSX; preview's whole-file error counts and duplicate detection; unknown mapping column refused; run creates through the lead service and skips duplicates with an error file naming row 5; 2,300 rows in chunks, and a redelivered job after a simulated crash creates nothing twice; update, merge and rollback; reps cannot import |
+| FR-12.3 | Watermark, audit entry, 24-hour link emailed; a rep capped at 200 and told so; no row the requester cannot see; a non-allow-listed column refused; another user cannot fetch the file; a report exports through the same path |
+| NFR-04 | CSP/HSTS/nosniff and no banner; CORS allows only the allowlist and refuses a wildcard at boot; request id minted, honoured, replaced when hostile, echoed as `traceId`; non-UUID id → 400; malformed JSON → 400; a 500 body carries no message or stack; log lines carry the request id; per-IP and per-token limits return 429 with Retry-After; the token is never a Redis key; the limiter fails open; **every controller parses its body/query with Zod** (static scan); **every mounted route, called with hostile input, returns no 5xx and nothing is polluted by `__proto__`** |
+| NFR-11 | The committed OpenAPI 3.1 document covers the Day 5 surface; the generated client builds URLs, sends typed bodies, maps problem+json to `ApiError` |
 
-Added this task:
+### FR-09.1 / NFR-01 — dashboards at 20k open deals and 20k leads
 
-| FR | What the tests pin down |
-|---|---|
-| FR-03.1 | A domain collision returns a merge suggestion; proceeding past it does not steal the domain from the account that already answers for it; `www.` and case fold to the same company; a cyclic hierarchy is refused |
-| FR-03.2 | A contact needs an account, or creates one inline; a phone is stored E.164 however it was typed; an address already on another contact is refused *naming it* |
-| FR-03.4 | A rep cannot read another team's account; a share makes it visible **without** making it writable, and it appears in the list query rather than only by id; a territory change is stamped |
-| FR-03.5 | Each pricing rule at its boundary — the floor, the break exactly at 150, the founding flat rate beating the floor; a second live subscription is refused; the renewal deal lands at Upcoming in the renewal pipeline |
-| FR-03.7 | Outreach is refused with **no basis recorded**, refused after unsubscribe, and allowed on the phone when only email was withdrawn |
-| FR-14.3 | The consent report carries channel, basis, source and timestamp per contact |
-| FR-04.1 | A move is refused with the *list* of missing items; a cross-pipeline stage is refused by the **database trigger**, not only the service |
-| FR-04.2 | `amount_base` is snapshotted with its rate; an unknown currency is refused rather than treated as INR; a probability override survives the next stage move |
-| FR-04.3 | Every stage appears, empty ones included; a rep sees neither another owner's card nor its value in the column total |
-| FR-04.4 | Stale at 14 days services / 7 days MedroWorks trial; an `ActivityLogged` event clears the flag |
-| FR-04.5 | Closed Won without evidence is refused by the service *and* by `chk_opp_won_evidence`; Closed Lost needs reason **and** competitor |
-| FR-04.8 | Line items derive the amount and lock manual editing; removing the last one unlocks it |
-| FR-04.9 | The handoff summary carries commercials, line items and contact roles; a MedroWorks win requests the three onboarding tasks, a services win requests none |
-| FR-09.5 | Attainment is closed-won against target; re-stating a quota corrects it rather than doubling it; a team quota rolls up its members |
+Founder, Rep and CSM each under 3 s; `idx_opp_top_open` drives the top-deals
+list and `idx_lead_sla_breached` the recent breaches, both asserted in the plan.
 
-Added this task:
+### FR-12.1 / NFR-01 — search at 50k leads
 
-| FR | What the tests pin down |
-|---|---|
-| FR-05.1 | Newest first, 50 a page, a cursor that never repeats a row; type and user filters; one activity on two timelines through a link; a system entry flagged with a NULL actor; a redelivered event writing no second entry |
-| FR-05.2 | Outcome and duration recorded; logging a meeting publishes `EngagementRecorded`; a **system** meeting does not |
-| FR-05.3 | `<script>` and `onerror` stripped; a `javascript:` href stripped while a real link survives; a note that is only markup refused; @mentions resolved against real users and carried on the event; pinned notes sort first |
-| FR-05.3 | The storage key is generated, never taken from the filename (`../../other-tenant/contract.pdf` cannot escape); SVG refused; 30 MB refused |
-| FR-05.4 | Overdue computed not stored; reminders as rows; the sweep fires once however often it runs; completing writes task and activity together; recurrence clamps at month end **and recovers to the 31st**; COUNT stops the chain |
-| FR-05.5 | The two seeded playbooks match the FRD's offsets; applying creates one task per step; applying twice is refused rather than duplicated |
-| FR-08 | A rule fires only when every filter matches; a skip records *which* filter failed; an unresolvable fact is a mismatch, never a match; a redelivered event does not fire a rule twice; a dry run writes nothing |
-| FR-13.1 | A redelivered event does not notify twice; an @mention is urgent and emailed at once; every channel off means no row at all; the digest collapses a burst into one email and never sends it twice |
-| FR-14.1 | Searchable by object, actor and date range, with cursor paging |
-| FR-14.2 | Field history shows what changed, by whom, and can be narrowed to one field |
-| FR-04.9 | The `TaskCreator` port now creates real tasks where the Day 3 stand-in returned empty strings |
-| FR-03.3 | The 360's timeline tab returns the account's activity |
-| TAD 3.1 | Maintenance keeps three months ahead and is idempotent; a **detached** partition reads as missing, not present |
-
-**The four the task named specifically.** The timeline plan has no sequential
-scan at 500k activities across six partitions; the boot guard refuses a missing
-current partition; recurrence crosses the month end correctly; and an automation
-rule does not double-fire on a redelivered event.
-
-
-
-From Day 3, still passing: the board plan has no sequential scan at 20k open
-deals; a cross-pipeline stage move is refused by the trigger; and a repeated
-`SubscriptionRenewalDue` does not create a second renewal deal.
-
-### FR-05.1 / NFR-01 — the timeline at 500k activities, six partitions
-
-```
-Timeline p95 233.4ms (median 133.2ms) over 10 samples at 500000 activities
-Page 1 121.3ms, page 10 200.6ms
-```
-
-Budget is 2 s. As with the board, the plan assertions are the real test: no
-`Seq Scan on activity`, an index scan on the partition-local
-`activity_<month>_tenant_id_related_type_related_id_occurred_idx`, and a
-date-bounded query that does not touch last quarter's partitions at all.
-
-### FR-04.3 / NFR-01 — the Kanban board at 20k open deals
-
-```
-Board p95 179.8ms (median 97.3ms) over 10 samples at 20000 open deals
-Forecast 106.5ms at 20000 open deals
-```
-
-Budget is 2 s, and the timing is the less interesting half. The plan assertions
-are what caught a real defect — see below — and what will catch the next one.
-
-### NFR-01 — the My Leads list at 50k leads
-
-`lead-performance.integration.test.ts` seeds 50 000 leads and measures:
-
-```
-My Leads p95 34.7ms (median 30.2ms) over 20 samples at 50000 leads
-Hot p95 36.9ms at 50000 leads
-Page 1 27.0ms, page 20 36.0ms
-```
-
-Budget is 2 s. The margin is large enough that a number alone would not prove
-much — a seq scan on 50k rows is also fast — so the test additionally asserts on
-`EXPLAIN` output that the plan is `Index Scan using idx_lead_owner on lead` and
-that no `Seq Scan` appears. That assertion is what actually fails if someone
-reorders the index later.
+`EXPLAIN ANALYZE` on the seeded 50k: the token match alone runs in ~6 ms; the
+trigram fallback OR-ed into the same query cost 84–96 ms per group. Hence the
+two-phase query.
 
 ---
 
 ## Decisions taken this task
 
-**A system timeline entry has no actor, and that carries behaviour.** FR-05.1
-wants system entries visually distinct, which a flag would satisfy. The reason
-`user_id` is also NULL is FR-02.8: an `ActivityLogged` by the *owner* clears the
-SLA timer, so a stage-change entry that carried an actor would stop the clock on
-a lead nobody had called.
+**The reporting "materialised views" are RLS tables.** A materialised view
+cannot carry row-level security, so `crm_app` reading one would read every
+tenant. Its refresh runs as the owner with no tenant scope, and `crm_migrate`
+has no BYPASSRLS — the view would build **empty** and report success, exactly
+the Day 4 inert-sweep failure. The only escape is a BYPASSRLS role owning the
+views, which CLAUDE.md forbids. So: tables with RLS, rebuilt inside each
+tenant's scope, one transaction per tenant (readers see old or new, never half —
+the property `CONCURRENTLY` exists for).
 
-**The timeline page is a UNION, not an OR.** An activity belongs primarily to
-one record and secondarily to others through `activity_link`. Expressing that as
-`OR EXISTS (...)` reads better and costs the index; two queries that each use
-one, merged over 50 rows, does not.
+**Reporting reads other modules' tables.** It is what a read model is. It does
+so read-only, under RLS, and nothing outside `reporting` writes its tables.
 
-**Notes are sanitised on the server.** A client-side sanitiser protects only the
-client that ran it, and this body is stored and rendered in everyone else's
-browser. The allow-list is formatting and links; `javascript:` and `data:` hrefs
-are stripped, and `<svg>` is not an accepted attachment type either — it is a
-script container that browsers render.
+**A sent quote is immutable; an approved one is not.** What the customer
+received has to stay reproducible, so an edit after send is a new version. An
+approval was for particular numbers, so editing an approved quote sends it back
+through approval.
 
-**Attachments are presigned in both directions.** Relaying 25 MB through the API
-tier would occupy a request worker for the length of the transfer and buy
-nothing. The declared type and size are part of the signature, so the allow-list
-and the cap are enforced by the bucket rather than trusted of the client — and
-the storage key is generated, never derived from the filename, because a
-filename in a key is a path-traversal bug in the bucket.
+**`QuoteSent` moves the deal; `quote` does not write `opportunity`.** ADR-03,
+plus `latest_quote_sent_at` so the older version's late event loses.
 
-**The next occurrence of a recurring task is created on completion**, not by a
-nightly scheduler walking every recurring task. The chain is real rows linked by
-`recurrence_parent_id`, so COUNT is a `count(*)` rather than a decrementing
-counter that can drift. Month-end is anchored on the *first* occurrence: the
-31st clamps to 28 February and then comes back to 31 March, where computing from
-the previous occurrence would leave it on the 28th forever.
+**MRR comes from the price book through a port, resolved per call.** `quote`
+imports `account`, and `account` consumes the price; importing `QuoteModule`
+into the ports module would make `account`'s construction depend on itself.
 
-**Automation is typed rules, and that is what satisfies ADR-07.** With no
-expression language there is nothing to evaluate and no sandbox to get right. A
-trigger the engine cannot fire, or a filter key nothing populates, is refused at
-save time — because both are rules that silently never run, which is worse than
-a rule that cannot be saved.
+**Every imported row goes through `LeadService.create`.** Normalisation, dedupe,
+assignment, the SLA timer and `LeadCreated` all happen as for a lead typed into
+the form. It is slower — about 60 ms a row — and the alternative is a second,
+weaker way to create a lead.
 
-**An unresolvable fact counts as a filter mismatch.** Treating unknown as
-matching would make a filter silently permissive, and the failure mode is a
-hundred leads assigned to the wrong person overnight. The dry run reports which
-key failed, so "why did this not fire" has an answer rather than a shrug.
+**A merge is not rolled back.** FR-02.5's merge re-parents history; undoing it
+is a second merge, not a rollback. Rollback reports the count instead of
+pretending.
 
-**The automation execution log IS the idempotency guard.** One unique index on
-`(rule_id, event_id)` does both jobs, so the audit trail and the guard cannot
-disagree. `processed_event` is not enough on its own: the renewal sweep
-republishes daily by design, so the same subscription legitimately produces many
-events with different ids.
+**`exceljs`, not `xlsx`.** npm's `xlsx` is frozen at a release with open
+high-severity advisories, which the CI audit this task added would fail.
 
-**A notification preference row is an override, not a setting.** Its absence
-means the catalogue default applies. A row per (user × event × channel) would
-need back-filling every time a notification type is added, and the day someone
-forgets, a whole category stops being delivered silently.
+**The rate limiter fails open.** A limiter that takes the API down because Redis
+blinked is a self-inflicted outage; the account lockout still stands.
 
-**The digest marks rows sent before the email goes out.** A crash between the
-two sends a duplicate at worst; marking afterwards would lose the notification
-entirely on the same crash. A duplicate email is a nuisance, a missed SLA
-escalation is the failure FR-02.8 exists to prevent.
+**Unknown keys in a body are ignored, not rejected.** The route walk accepts a
+2xx for a body of nothing but hostile extras; making every schema `.strict()`
+would break older clients on additive changes. Pollution and 5xx are the
+invariants.
 
-**Field history is derived, not stored.** Every `update` entry already carries
-`before` and `after`. A `field_history` table would be a second copy of the same
-facts that could disagree with the first — and the audit log is the copy with no
-UPDATE grant.
-
-**Partition maintenance runs on the migrate pool.** Creating a partition is DDL,
-and `crm_app` deliberately holds no CREATE on the schema (TAD 3.9). Discovered
-the direct way: the job failed with "permission denied for schema public" the
-first time a test ran it.
+**The OpenAPI document is built from the schemas that run.** Swagger lists the
+mounted routes; the request shapes come from the Zod schemas the handlers parse.
+Decorators maintained alongside would drift. Path parameters come from the path
+template, because Swagger infers them from `design:paramtypes`, which the
+esbuild toolchain does not emit.
 
 ## Bugs found and fixed this task
 
-**1. Every scheduled sweep in the system was inert.** This is the significant
-one, and it predates today's work.
+**1. Audit retention never dropped a partition (FR-14.1).** `pg_get_expr`
+renders a timestamptz bound as `'2019-02-01 00:00:00+00'`; the parser expected
+a date, got Invalid Date, and treated every partition as "keep". Found by the
+retro's outer-entry, two-tenant scheduled-job test.
 
-A background job has no request and therefore no tenant scope. Each sweep read
-its work with `unsafeCrossTenant` — "find rows across tenants, then process each
-in its own scope" — but that helper uses the ordinary `crm_app` pool, and every
-business table is FORCE RLS with a policy keyed on `app.tenant_id`. Outside a
-scope that policy evaluates to NULL, so the query returns **zero rows with no
-error**.
+**2. Tax-inclusive quotes reported tax inside "net".** `quote.net_amount` is
+documented as before tax; in inclusive mode it held the gross. Revenue reports
+built on it would have included GST.
 
-So: SLA breaches never fired. Nurtured leads never reopened on their date.
-Renewal opportunities were never created. Each of those had tests, and each test
-called the inner method *inside* a tenant scope — `publishDueRenewals(tx)`,
-`dueTimers()` — so the hole was invisible from the suite. It surfaced only
-because the Day 4 reminder sweep was the first one tested through its outer
-entry point.
+**3. The top-deals index could not serve its query.** `amount_base DESC` sorts
+NULLs first; the query orders `NULLS LAST`. At 20k deals the plan was a Seq
+Scan plus Sort. Found by the dashboard plan assertion; fixed forward in
+V202609111330.
 
-Fixed by inverting the shape: `TenantDirectory` (kernel, fed from config)
-enumerates tenants, each sweep opens a real scope with `runAsSystem`, and the
-queries are ordinary RLS-protected reads. `unsafeCrossTenant` now survives in
-one legitimate place — the webhook's API-key lookup — and in DDL, which is not
-RLS'd at all.
+**4. Five list routes returned 500 on hostile query input.** `limit=-1` and
+`from=not-a-date` reached Postgres unvalidated on `/forecast`, `/notifications`,
+`/tasks`, `/admin/automation/executions` and audit field history. Found by the
+route walk; every query on every route is now Zod-parsed.
 
-**2. @mentions never notified anyone.** `NoteService` put the mention list in
-`activity.metadata`, and `ActivityLogged` published a fixed payload that did not
-include it — so the notification handler, which reads `payload.mentions`, saw
-nothing. The whole chain was a no-op that nothing failed on. Mentions are now
-lifted onto the payload, because they are a fact a consumer acts on rather than
-detail it might display.
+**5. `PATCH /tasks/:id` answered 200 for a task that does not exist** when the
+patch was empty. It now checks and 404s.
 
-**3. `FOR VALUES` cannot take a bound parameter.** Partition creation passed the
-bounds as `$1`/`$2`; PostgreSQL rejects that outright, because `FOR VALUES` is
-DDL grammar rather than an expression. The maintenance job would have failed on
-the first month it actually had to create one.
+**6. A non-UUID route id was a database error.** Any `/x/not-a-uuid` became a
+500 from the driver. A global pipe now makes it a 400 naming the field.
 
-**4. The partition check confirmed existence, not attachment.** `ALTER TABLE …
-DETACH PARTITION` leaves the table behind as an ordinary one, so a check against
-`pg_class` reported a detached partition as present — while it silently received
-no rows, which is precisely the state the boot guard exists to catch.
+**7. Search paid the trigram cost on every keystroke.** Measured, then split
+into two phases.
+
+**8. Nine high/critical dependency advisories** (handlebars, multer, drizzle-orm,
+and path-to-regexp, lodash, js-yaml via @nestjs/swagger, vitest). Upgraded or
+pinned in `pnpm.overrides`; `pnpm audit --audit-level high` is clean.
+
+**9. The quote approval notifications had subscribers but no handlers.** The
+consumer group received the events and did nothing. Handlers added, with a test.
 
 ## Known gaps
 
-- **No OpenAPI document.** 132 routes now, and `packages/api-client` still has
-  nothing to generate from. This is the largest piece of infrastructure debt and
-  it grows with every route.
+- **FR-12.1 is proven at 50k leads, not the 1M records its criterion names.**
+- **Import throughput is ~60 ms/row** (~17 rows/s). A 50,000-row file takes
+  about 50 minutes. Correct and resumable, but a batched create path in `lead`
+  is the fix if large imports are routine.
+- **Imports are leads only.** Accounts and contacts can be exported, not
+  imported.
+- **FR-09.2 has no XLSX export; FR-07.5 has no DOCX and no template editor;
+  there is no Marketing dashboard** (its widgets are attribution, which is cut).
+- **Ending MRR for past months uses each subscription's current rate.** The
+  subscription row keeps no history; movement is taken from audit diffs.
+- **Response schemas are not declared**, so the generated client types response
+  bodies as `unknown`.
 - **Zod schemas are still not in `packages/shared`.**
-- **No virus scanning on attachments.** Deliberately deferred; the seam is
-  `AttachmentService`. These files are downloaded by staff, so it is worth being
-  explicit that nothing inspects them today.
-- **Notifications ship two of four channels.** Browser push and Slack are cut;
-  `ChatNotifier` stays an interface with no implementation. FR-13.3's quiet
-  hours are not built.
-- **`TenantDirectory` is fed from config**, which is honest for v1 (FRD 2.4:
-  Medro only) but is the thing to revisit for Phase 3 multi-tenancy. Every
-  caller already iterates, so the change is the constructor argument.
-- **SSE has no reconnect/backfill story.** A client that drops a connection
-  misses whatever was published while it was away; the unread count and list
-  cover it, but there is no "events since id" replay.
-- **The automation `assign` round robin is time-based**, not counter-based. The
-  lead module owns the real counter round robin (FR-02.7); borrowing it here
-  would have two systems fighting over one sequence.
-- **No CI run yet.** The integration suite is now ~4.5 minutes with three
-  performance seeds (50k leads, 20k deals, 500k activities). Those three files
-  are the obvious candidates for a nightly job rather than a per-PR one.
+- **NFR-04's infrastructure half** — TLS policy, KMS, the secrets vault — is
+  Terraform's and not built; no ASVS assessment, no pentest.
+- **The CI workflow is still a file in `infra/github-actions`**, not running.
+- Carried: no attachment virus scanning; two of four notification channels; SSE
+  has no replay; `TenantDirectory` is fed from config.
 
 ## Next task
 
-**Day 5 — quotes and proposals (FR-07), and the CSV import that FR-02.2 left
-open.**
-
-Three things already built are waiting on FR-07:
-
-1. `product` exists as a minimal table precisely so line items had something to
-   point at; FR-07's price book extends it rather than replacing it.
-2. `OpportunityCreated` already fans out to `cg-quote`, which has no handlers.
-3. The FR-04.9 handoff summary records commercials and line items — a quote is
-   where those numbers should come from.
-
-CSV import (FR-02.2) plugs into the `receive`/`process` seam the webhook already
-uses, and `ImportCompleted` is already in the notification catalogue.
+**Day 6 — the web SPA against the generated client.** The API surface is now
+complete enough for the MVP's screens, typed end to end: leads, the Kanban
+board, the Account 360, the quote builder and approval inbox, the three
+dashboards, search, and the import wizard. Response schemas on the server are
+the first piece of that work, so the client stops returning `unknown`.

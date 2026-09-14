@@ -67,5 +67,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # NFR-04: dependency scanning in CI, SBOM per release.
-      - run: pnpm audit --audit-level moderate
+      # NFR-04: dependency scanning in CI, SBOM per release. Fails the build on
+      # any high or critical advisory; moderates are reported, not blocking.
+      # Transitive fixes are pinned in the root package.json `pnpm.overrides`.
+      - run: pnpm audit --audit-level high

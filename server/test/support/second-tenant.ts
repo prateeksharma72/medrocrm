@@ -255,6 +255,12 @@ export async function removeTenant(tenantId: string): Promise<void> {
   try {
     // Order matters: children before parents, and `tenant` last.
     for (const statement of [
+      `DELETE FROM report_lead_funnel_daily WHERE tenant_id = $1`,
+      `DELETE FROM report_pipeline_daily WHERE tenant_id = $1`,
+      `DELETE FROM report_activity_daily WHERE tenant_id = $1`,
+      `DELETE FROM report_mrr_monthly WHERE tenant_id = $1`,
+      `DELETE FROM report_sla_daily WHERE tenant_id = $1`,
+      `DELETE FROM report_refresh WHERE tenant_id = $1`,
       `DELETE FROM automation_execution WHERE tenant_id = $1`,
       `DELETE FROM automation_rule WHERE tenant_id = $1`,
       `DELETE FROM notification WHERE tenant_id = $1`,

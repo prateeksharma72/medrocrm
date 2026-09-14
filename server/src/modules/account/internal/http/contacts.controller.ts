@@ -1,3 +1,4 @@
+import { qs } from '../../../../shared-kernel/http/query-schemas.js';
 import {
   Body,
   Controller,
@@ -19,6 +20,15 @@ import {
 } from '../../dto/account.dto.js';
 import { ContactService } from '../service/contact.service.js';
 
+/** NFR-04: every query is parsed. */
+export const listQuerySchema = qs.object({
+  filter: qs.text(2000),
+  sort: qs.text(100),
+  limit: qs.limit(),
+  cursor: qs.cursor(),
+});
+export const channelQuerySchema = qs.object({ channel: qs.oneOf(['email', 'whatsapp', 'call']) });
+
 /** `/api/v1/contacts` — FR-03.2, FR-03.7, FR-14.3. */
 @Controller('contacts')
 export class ContactsController {
@@ -28,17 +38,10 @@ export class ContactsController {
   @RequirePermission('contact.read')
   async list(
     @CurrentUser() principal: SecurityPrincipal,
-    @Query('filter') filter?: string,
-    @Query('sort') sort?: string,
-    @Query('limit') limit?: string,
-    @Query('cursor') cursor?: string,
+    @Query() query: Record<string, unknown>,
   ) {
-    return this.contacts.list(principal, {
-      filter,
-      sort,
-      limit: limit ? Number(limit) : undefined,
-      cursor,
-    });
+    const { filter, sort, limit, cursor } = listQuerySchema.parse(query);
+    return this.contacts.list(principal, { filter, sort, limit, cursor });
   }
 
   /**
@@ -51,8 +54,9 @@ export class ContactsController {
   @RequirePermission('contact.read')
   async consentReport(
     @CurrentUser() principal: SecurityPrincipal,
-    @Query('channel') channel?: string,
+    @Query() query: Record<string, unknown>,
   ) {
+    const { channel } = channelQuerySchema.parse(query);
     return this.contacts.consentReport(
       principal,
       channel as ConsentChannel | undefined,
@@ -115,8 +119,9 @@ export class ContactsController {
   async contactable(
     @CurrentUser() principal: SecurityPrincipal,
     @Param('id') id: string,
-    @Query('channel') channel = 'email',
+    @Query() query: Record<string, unknown>,
   ) {
+    const channel = channelQuerySchema.parse(query).channel ?? 'email';
     await this.contacts.get(principal, id);
     try {
       await this.contacts.assertContactable(id, channel as ConsentChannel);

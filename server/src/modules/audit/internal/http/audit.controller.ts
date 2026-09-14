@@ -1,7 +1,21 @@
+import { qs } from '../../../../shared-kernel/http/query-schemas.js';
 import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
 import type { SecurityPrincipal } from '../../../../shared-kernel/security/principal.js';
 import { CurrentUser, RequirePermission } from '../../../identity/index.js';
 import { AuditService } from '../service/audit.service.js';
+
+/** NFR-04: every query is parsed. */
+export const auditSearchQuerySchema = qs.object({
+  actorId: qs.uuid(),
+  objectType: qs.text(60),
+  objectId: qs.uuid(),
+  action: qs.text(40),
+  from: qs.instant(),
+  to: qs.instant(),
+  cursor: qs.cursor(),
+  limit: qs.limit(),
+});
+export const fieldHistoryQuerySchema = qs.object({ field: qs.text(100), limit: qs.limit() });
 
 /**
  * `/api/v1/admin/audit` — FR-14.1, FR-14.2.
@@ -19,25 +33,9 @@ export class AuditController {
   @RequirePermission('audit.read')
   async search(
     @CurrentUser() principal: SecurityPrincipal,
-    @Query('actorId') actorId?: string,
-    @Query('objectType') objectType?: string,
-    @Query('objectId') objectId?: string,
-    @Query('action') action?: string,
-    @Query('from') from?: string,
-    @Query('to') to?: string,
-    @Query('cursor') cursor?: string,
-    @Query('limit') limit?: string,
+    @Query() query: Record<string, unknown>,
   ) {
-    return this.audit.search(principal, {
-      actorId,
-      objectType,
-      objectId,
-      action,
-      from,
-      to,
-      cursor,
-      limit: limit ? Number(limit) : undefined,
-    });
+    return this.audit.search(principal, auditSearchQuerySchema.parse(query));
   }
 
   /**
@@ -52,12 +50,9 @@ export class AuditController {
     @CurrentUser() principal: SecurityPrincipal,
     @Param('objectType') objectType: string,
     @Param('objectId') objectId: string,
-    @Query('field') field?: string,
-    @Query('limit') limit?: string,
+    @Query() query: Record<string, unknown>,
   ) {
-    return this.audit.fieldHistory(principal, objectType, objectId, {
-      field,
-      limit: limit ? Number(limit) : undefined,
-    });
+    const { field, limit } = fieldHistoryQuerySchema.parse(query);
+    return this.audit.fieldHistory(principal, objectType, objectId, { field, limit });
   }
 }

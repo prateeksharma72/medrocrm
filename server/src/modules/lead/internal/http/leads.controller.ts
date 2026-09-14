@@ -1,3 +1,4 @@
+import { qs } from '../../../../shared-kernel/http/query-schemas.js';
 import {
   Body,
   Controller,
@@ -31,6 +32,15 @@ import { LeadService } from '../service/lead.service.js';
 import { MergeService } from '../service/merge.service.js';
 import { ScoringService } from '../service/scoring.service.js';
 
+/** NFR-04: every query is parsed. */
+export const leadListQuerySchema = qs.object({
+  view: qs.text(60),
+  filter: qs.text(2000),
+  sort: qs.text(100),
+  limit: qs.limit(),
+  cursor: qs.cursor(),
+});
+
 /**
  * `/api/v1/leads` — FR-02.
  *
@@ -60,19 +70,10 @@ export class LeadsController {
   @RequirePermission('lead.read')
   async list(
     @CurrentUser() principal: SecurityPrincipal,
-    @Query('view') view?: string,
-    @Query('filter') filter?: string,
-    @Query('sort') sort?: string,
-    @Query('limit') limit?: string,
-    @Query('cursor') cursor?: string,
+    @Query() query: Record<string, unknown>,
   ) {
-    return this.lists.list(principal, {
-      viewKey: view,
-      filter,
-      sort,
-      limit: limit ? Number(limit) : undefined,
-      cursor,
-    });
+    const { view, filter, sort, limit, cursor } = leadListQuerySchema.parse(query);
+    return this.lists.list(principal, { viewKey: view, filter, sort, limit, cursor });
   }
 
   @Get('views')

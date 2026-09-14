@@ -19,6 +19,7 @@ import { AccountViewService } from './service/account-view.service.js';
 import { ContactService } from './service/contact.service.js';
 import { SubscriptionService } from './service/subscription.service.js';
 import { ACCOUNT_PANELS } from '../dto/account-panels.contract.js';
+import { PLAN_PRICING, type PlanPricing } from '../dto/plan-pricing.contract.js';
 
 /**
  * Wiring for `account` (FR-03).
@@ -67,12 +68,16 @@ import { ACCOUNT_PANELS } from '../dto/account-panels.contract.js';
     },
     {
       provide: SubscriptionService,
-      inject: [TenantDb, AuditWriter, AccessService],
+      // `PLAN_PRICING` is bound in the composition root to `quote`'s price
+      // book. Optional so a harness building `account` alone still works.
+      inject: [TenantDb, AuditWriter, AccessService, { token: PLAN_PRICING, optional: true }],
       useFactory: (
         db: TenantDb,
         audit: AuditWriter,
         access: AccessService,
-      ): SubscriptionService => new SubscriptionService(db, audit, access),
+        planPricing?: PlanPricing,
+      ): SubscriptionService =>
+        new SubscriptionService(db, audit, access, planPricing),
     },
     {
       provide: AccountViewService,

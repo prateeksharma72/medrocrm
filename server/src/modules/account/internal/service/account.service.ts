@@ -147,6 +147,7 @@ export class AccountService {
     ownerTeamId: string | null;
     territoryId: string | null;
     type: string;
+    hqCountry: string | null;
   } | null> {
     const result = await this.db.read('account.byId', async ({ client }) =>
       client.query<{
@@ -156,8 +157,9 @@ export class AccountService {
         owner_team_id: string | null;
         territory_id: string | null;
         type: string;
+        hq_country: string | null;
       }>(
-        `SELECT id, name, owner_id, owner_team_id, territory_id, type
+        `SELECT id, name, owner_id, owner_team_id, territory_id, type, hq_country
            FROM account WHERE id = $1 AND deleted_at IS NULL`,
         [accountId],
       ),
@@ -171,6 +173,7 @@ export class AccountService {
           ownerTeamId: row.owner_team_id,
           territoryId: row.territory_id,
           type: row.type,
+          hqCountry: row.hq_country,
         }
       : null;
   }

@@ -1,8 +1,12 @@
 import { Global, Module } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import {
   ACCOUNT_PANELS,
+  PLAN_PRICING,
   type AccountPanelProvider,
+  type PlanPricing,
 } from '../modules/account/index.js';
+import { PriceBookService } from '../modules/quote/index.js';
 import {
   ActivityModule,
   ActivityTaskCreator,
@@ -54,7 +58,18 @@ import {
       inject: [ActivityTaskCreator],
       useFactory: (tasks: ActivityTaskCreator): TaskCreator => tasks,
     },
+    {
+      // FR-07.1: MedroWorks MRR from the price book. Resolved per call through
+      // ModuleRef because `quote` imports `account`, which consumes this port —
+      // importing QuoteModule here would make account's construction depend on
+      // itself. `strict: false` finds the instance QuoteModule already built.
+      provide: PLAN_PRICING,
+      inject: [ModuleRef],
+      useFactory: (ref: ModuleRef): PlanPricing => ({
+        priceFor: (input) => ref.get(PriceBookService, { strict: false }).priceFor(input),
+      }),
+    },
   ],
-  exports: [ACCOUNT_PANELS, TASK_CREATOR],
+  exports: [ACCOUNT_PANELS, TASK_CREATOR, PLAN_PRICING],
 })
 export class PortsModule {}

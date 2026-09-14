@@ -1,3 +1,4 @@
+import { qs } from '../../../../shared-kernel/http/query-schemas.js';
 import {
   Body,
   Controller,
@@ -19,6 +20,16 @@ import {
 import { PlaybookService } from '../service/playbook.service.js';
 import { TaskService } from '../service/task.service.js';
 
+/** NFR-04: every query is parsed. */
+export const taskListQuerySchema = qs.object({
+  assigneeId: qs.uuid(),
+  status: qs.oneOf(['open', 'in_progress', 'completed', 'cancelled']),
+  relatedType: qs.oneOf(['lead', 'contact', 'account', 'opportunity']),
+  relatedId: qs.uuid(),
+  overdue: qs.flag(),
+  limit: qs.limit(),
+});
+
 /** `/api/v1/tasks` and `/api/v1/playbooks` — FR-05.4, FR-05.5. */
 @Controller()
 export class TasksController {
@@ -38,20 +49,17 @@ export class TasksController {
   @RequirePermission('task.read')
   async list(
     @CurrentUser() principal: SecurityPrincipal,
-    @Query('assigneeId') assigneeId?: string,
-    @Query('status') status?: string,
-    @Query('relatedType') relatedType?: string,
-    @Query('relatedId') relatedId?: string,
-    @Query('overdue') overdue?: string,
-    @Query('limit') limit?: string,
+    @Query() query: Record<string, unknown>,
   ) {
+    const { assigneeId, status, relatedType, relatedId, overdue, limit } =
+      taskListQuerySchema.parse(query);
     return this.tasks.list(principal, {
       assigneeId,
       status,
       relatedType,
       relatedId,
-      overdueOnly: overdue === 'true',
-      limit: limit ? Number(limit) : undefined,
+      overdueOnly: overdue ?? false,
+      limit,
     });
   }
 

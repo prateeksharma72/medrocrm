@@ -37,6 +37,66 @@ export class ConfigurationService {
     private readonly audit: AuditWriter,
   ) {}
 
+  // --- branding (FR-07.3) ------------------------------------------------
+
+  /**
+   * The letterhead for a line of business, falling back to the tenant-wide row
+   * (business_line NULL). Null when neither exists; the renderer has defaults.
+   */
+  async brandingFor(businessLine: string | null): Promise<{
+    legalName: string;
+    displayName: string;
+    address: string | null;
+    taxId: string | null;
+    email: string | null;
+    phone: string | null;
+    website: string | null;
+    logoDataUri: string | null;
+    primaryColour: string;
+    accentColour: string;
+    footerNote: string | null;
+  } | null> {
+    const result = await this.db.read('branding.for', async ({ client }) =>
+      client.query<{
+        legal_name: string;
+        display_name: string;
+        address: string | null;
+        tax_id: string | null;
+        email: string | null;
+        phone: string | null;
+        website: string | null;
+        logo_data_uri: string | null;
+        primary_colour: string;
+        accent_colour: string;
+        footer_note: string | null;
+      }>(
+        `SELECT legal_name, display_name, address, tax_id, email, phone, website,
+                logo_data_uri, primary_colour, accent_colour, footer_note
+           FROM branding
+          WHERE business_line::text = $1 OR business_line IS NULL
+          ORDER BY business_line NULLS LAST
+          LIMIT 1`,
+        [businessLine],
+      ),
+    );
+    const row = result.rows[0];
+    return row
+      ? {
+          legalName: row.legal_name,
+          displayName: row.display_name,
+          address: row.address,
+          taxId: row.tax_id,
+          email: row.email,
+          phone: row.phone,
+          website: row.website,
+          logoDataUri: row.logo_data_uri,
+          primaryColour: row.primary_colour,
+          accentColour: row.accent_colour,
+          footerNote: row.footer_note,
+        }
+      : null;
+  }
+
   // --- picklists ----------------------------------------------------------
 
   async listPicklists(): Promise<

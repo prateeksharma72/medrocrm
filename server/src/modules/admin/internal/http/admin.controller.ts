@@ -1,3 +1,4 @@
+import { qs } from '../../../../shared-kernel/http/query-schemas.js';
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import type { Uuid } from '../../../../shared-kernel/ids/uuidv7.js';
@@ -5,6 +6,9 @@ import { RequirePermission } from '../../../identity/index.js';
 import { CustomFieldService } from '../service/custom-field.service.js';
 import { ConfigurationService } from '../service/configuration.service.js';
 import type { CustomFieldType } from '../../../../shared-kernel/custom-fields/engine.js';
+
+/** NFR-04: every query is parsed. */
+export const fieldListQuerySchema = qs.object({ objectType: qs.text(40) });
 
 /**
  * `/api/v1/admin/*` — FR-12.4 and the FR-16.1 subset.
@@ -15,7 +19,7 @@ import type { CustomFieldType } from '../../../../shared-kernel/custom-fields/en
  * on the pipeline module's controller, which is what lets a Manager hold one
  * without the other.
  */
-const createCustomFieldSchema = z.object({
+export const createCustomFieldSchema = z.object({
   objectType: z.string().min(1).max(40),
   key: z.string().min(1).max(63),
   label: z.string().min(1).max(120),
@@ -28,13 +32,13 @@ const createCustomFieldSchema = z.object({
   helpText: z.string().max(500).nullish(),
 });
 
-const addPicklistValueSchema = z.object({
+export const addPicklistValueSchema = z.object({
   value: z.string().min(1).max(80),
   label: z.string().min(1).max(120),
   position: z.number().int().min(0).max(9999).optional(),
 });
 
-const businessHoursSchema = z.object({
+export const businessHoursSchema = z.object({
   week: z
     .array(
       z.object({
@@ -47,12 +51,12 @@ const businessHoursSchema = z.object({
     .max(7),
 });
 
-const holidaySchema = z.object({
+export const holidaySchema = z.object({
   onDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   name: z.string().min(1).max(120),
 });
 
-const currencyRateSchema = z.object({
+export const currencyRateSchema = z.object({
   currency: z.string().length(3).toUpperCase(),
   rateToInr: z.number().positive(),
   effectiveFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -69,8 +73,8 @@ export class AdminController {
 
   @Get('fields')
   @RequirePermission('field.configure')
-  async listFields(@Query('objectType') objectType?: string) {
-    return this.customFields.list(objectType);
+  async listFields(@Query() query: Record<string, unknown>) {
+    return this.customFields.list(fieldListQuerySchema.parse(query).objectType);
   }
 
   @Post('fields')

@@ -162,6 +162,7 @@ import { LeadsController } from './http/leads.controller.js';
   ],
   exports: [
     LeadService,
+    MergeService,
     LeadListService,
     LeadEventHandlers,
     LeadJobs,

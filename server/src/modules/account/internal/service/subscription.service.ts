@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { PLAN_PRICING, type PlanPricing } from '../../dto/plan-pricing.contract.js';
 import { DomainEventType } from '@medro/shared';
 import { AuditWriter } from '../../../../shared-kernel/audit/audit.writer.js';
 import type { TenantTransaction } from '../../../../shared-kernel/db/tenant-db.js';
@@ -69,11 +70,36 @@ export class SubscriptionService {
     private readonly db: TenantDb,
     private readonly audit: AuditWriter,
     private readonly access: AccessService,
+    @Optional()
+    @Inject(PLAN_PRICING)
+    private readonly planPricing?: PlanPricing,
   ) {}
 
   /** The MRR a set of inputs would produce, without writing anything. */
-  quote(employeeCount: number, foundingPartner = false): MrrBreakdown {
-    return computeMrr(employeeCount, foundingPartner);
+  async quote(employeeCount: number, foundingPartner = false): Promise<MrrBreakdown> {
+    return this.priceFor(employeeCount, foundingPartner);
+  }
+
+  /**
+   * MRR from the price book (FR-07.1), through the `PLAN_PRICING` port.
+   *
+   * The Day 3 constants remain only as the fallback for a harness that builds
+   * `account` without `quote`. The composition root always binds the port, so
+   * a price change in the table is what production uses — which is the point
+   * of moving the numbers out of code.
+   */
+  private async priceFor(
+    employeeCount: number,
+    foundingPartner: boolean,
+  ): Promise<MrrBreakdown> {
+    if (!this.planPricing) return computeMrr(employeeCount, foundingPartner);
+
+    const price = await this.planPricing.priceFor({ employeeCount, foundingPartner });
+    return {
+      mrr: price.mrr,
+      ratePerEmployee: price.ratePerEmployee,
+      basis: price.basis,
+    };
   }
 
   async create(
@@ -82,7 +108,10 @@ export class SubscriptionService {
   ): Promise<{ subscriptionId: Uuid; mrr: number; basis: string }> {
     this.access.requirePermission(principal, 'account.write');
 
-    const pricing = computeMrr(input.employeeCount, input.foundingPartner ?? false);
+    const pricing = await this.priceFor(
+      input.employeeCount,
+      input.foundingPartner ?? false,
+    );
     const renewalDate = input.renewalDate ?? defaultRenewalDate(input.startDate);
 
     return this.db.transaction('subscription.create', async (tx) => {
@@ -181,7 +210,7 @@ export class SubscriptionService {
 
     const employeeCount = patch.employeeCount ?? before.employeeCount;
     const foundingPartner = patch.foundingPartner ?? before.foundingPartner;
-    const pricing = computeMrr(employeeCount, foundingPartner);
+    const pricing = await this.priceFor(employeeCount, foundingPartner);
 
     await this.db.transaction('subscription.update', async (tx) => {
       await tx.client.query(

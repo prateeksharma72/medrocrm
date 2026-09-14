@@ -21,6 +21,9 @@ import {
   NotificationJobs,
 } from '../modules/notification/index.js';
 import { PipelineEventHandlers } from '../modules/pipeline/index.js';
+import { QuoteEventHandlers } from '../modules/quote/index.js';
+import { ReportingJobs } from '../modules/reporting/index.js';
+import { DataJobs } from '../modules/data/index.js';
 import { consumerGroup } from '../shared-kernel/outbox/subscription-registry.js';
 import { AppModule } from './app.module.js';
 import { REDIS } from '../shared-kernel/di/tokens.js';
@@ -87,6 +90,7 @@ export async function startWorker(): Promise<WorkerHandle> {
     [consumerGroup('pipeline'), context.get(PipelineEventHandlers).handlers()],
     [consumerGroup('activity'), context.get(ActivityEventHandlers).handlers()],
     [consumerGroup('automation'), context.get(AutomationEventHandlers).handlers()],
+    [consumerGroup('quote'), context.get(QuoteEventHandlers).handlers()],
     [
       consumerGroup('notification'),
       context.get(NotificationEventHandlers).handlers(),
@@ -128,6 +132,14 @@ export async function startWorker(): Promise<WorkerHandle> {
   const automationJobs = context.get(AutomationJobs);
   await automationJobs.start();
 
+  // The hourly read-model rebuild behind dashboards and reports (FR-09).
+  const reportingJobs = context.get(ReportingJobs);
+  await reportingJobs.start();
+
+  // On-demand import and export work (FR-12.2, FR-12.3).
+  const dataJobs = context.get(DataJobs);
+  await dataJobs.start();
+
   console.log(
     `[worker] relay started; ${consumers.length} consumer group(s) draining`,
   );
@@ -142,6 +154,8 @@ export async function startWorker(): Promise<WorkerHandle> {
       await activityJobs.stop();
       await notificationJobs.stop();
       await automationJobs.stop();
+      await reportingJobs.stop();
+      await dataJobs.stop();
       await relay.stop();
       await Promise.all(consumers.map((consumer) => consumer.stop()));
       await context.close();

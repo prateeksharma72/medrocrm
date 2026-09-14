@@ -104,8 +104,32 @@ export class FakeStorage implements StorageProvider {
     };
   }
 
-  async presignDownload(storageKey: string, filename: string): Promise<string> {
-    return `https://storage.test/${storageKey}?download=${encodeURIComponent(filename)}`;
+  /** Bytes the server generated, kept in memory so a test can inspect them. */
+  readonly stored = new Map<string, Uint8Array>();
+
+  async put(input: {
+    tenantId: string;
+    filename: string;
+    contentType: string;
+    body: Uint8Array;
+  }): Promise<{ storageKey: string; sizeBytes: number }> {
+    const storageKey = `${input.tenantId}/${newId()}`;
+    this.stored.set(storageKey, input.body);
+    return { storageKey, sizeBytes: input.body.byteLength };
+  }
+
+  async presignDownload(
+    storageKey: string,
+    filename: string,
+    expiresInSeconds = 300,
+  ): Promise<string> {
+    return `https://storage.test/${storageKey}?download=${encodeURIComponent(filename)}&expires=${expiresInSeconds}`;
+  }
+
+  async get(storageKey: string): Promise<Uint8Array> {
+    const body = this.stored.get(storageKey);
+    if (!body) throw new Error(`No object ${storageKey}`);
+    return body;
   }
 
   async remove(storageKey: string): Promise<void> {

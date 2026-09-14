@@ -36,8 +36,37 @@ export interface StorageProvider {
     sizeBytes: number;
   }): Promise<PresignedUpload>;
 
-  /** A short-lived URL for reading one object. */
-  presignDownload(storageKey: string, filename: string): Promise<string>;
+  /**
+   * Writes bytes the SERVER generated — a quote PDF, an export file.
+   *
+   * The presigned path is for user uploads, where the point is to keep large
+   * bytes off the API tier. A file the worker itself rendered is already in the
+   * worker's memory, so there is nothing to keep off anything; minting a URL
+   * and then PUTting to it from the same process would be ceremony. The key is
+   * still generated here, never taken from the caller's filename.
+   */
+  put(input: {
+    tenantId: string;
+    filename: string;
+    contentType: string;
+    body: Uint8Array;
+  }): Promise<{ storageKey: string; sizeBytes: number }>;
+
+  /**
+   * A short-lived URL for reading one object. `expiresInSeconds` overrides the
+   * adapter's default — an emailed export link has to outlive the inbox delay.
+   */
+  presignDownload(
+    storageKey: string,
+    filename: string,
+    expiresInSeconds?: number,
+  ): Promise<string>;
+
+  /**
+   * Reads bytes back, for the worker that processes a file it stored itself
+   * (an import). Never used to relay a user download — those are presigned.
+   */
+  get(storageKey: string): Promise<Uint8Array>;
 
   /** Removes an object. Used by retention, never by an ordinary delete. */
   remove(storageKey: string): Promise<void>;

@@ -30,6 +30,8 @@ export type AuditAction =
   | 'delete'
   | 'merge'
   | 'export'
+  | 'import'
+  | 'rollback'
   | 'login'
   | 'permission';
 

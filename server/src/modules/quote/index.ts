@@ -1,13 +1,27 @@
 /**
- * Public surface of the `quote` module (TAD 2.2).
+ * Public surface of the `quote` module — FR-07.
  *
- * Other modules may import ONLY from this file. Everything under `internal/`
- * is private and eslint-plugin-boundaries fails the build on a deep import.
+ * Owns: Price, PriceTier, TaxRule, Quote, QuoteLine, ApprovalRule,
+ *       QuoteApproval, ProposalTemplate — and extends `product` into a price
+ *       book.
+ * Publishes: QuoteSent, QuoteApproved, QuoteRejected,
+ *            QuoteSubmittedForApproval.
+ * Consumes:  QuoteSent (to render the PDF in the worker).
  *
- * Export here: the Nest module class, published service interfaces, DTO types
- * and domain-event contracts. Never export an entity, a repository or a schema.
- *
- * Cross-module reads go through a published service; cross-module writes go
- * through domain events on the outbox (ADR-03).
+ * `PriceBookService` implements `account`'s `PlanPricing` port, which is how
+ * MedroWorks MRR now comes from the price table rather than constants.
  */
-export {};
+export { QuoteModule } from './internal/quote.module.js';
+export { PriceBookService } from './internal/service/price-book.service.js';
+export { QuoteService } from './internal/service/quote.service.js';
+export { ProposalService, mergeTemplate } from './internal/service/proposal.service.js';
+export { QuoteEventHandlers } from './internal/jobs/quote.handlers.js';
+export { ChromiumPdfRenderer } from './internal/adapter/chromium-pdf.renderer.js';
+export { PDF_RENDERER, type PdfRenderer } from './dto/pdf.contract.js';
+export { renderQuoteHtml, type QuoteDocument } from './internal/domain/quote-template.js';
+export {
+  approvalTriggers,
+  computeTotals,
+  planPrice,
+  resolveUnitRate,
+} from './internal/domain/quote-math.js';

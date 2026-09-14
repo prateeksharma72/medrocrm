@@ -316,7 +316,17 @@ export class TaskService {
         assignments.push(`due_at = $${values.length}::timestamptz`);
       }
 
-      if (assignments.length === 0) return;
+      if (assignments.length === 0) {
+        // An empty patch changes nothing, but it must still name a real task:
+        // answering 200 for an id that does not exist tells the caller a
+        // write succeeded that never happened.
+        const exists = await tx.client.query(
+          `SELECT 1 FROM task WHERE id = $1 AND deleted_at IS NULL`,
+          [taskId],
+        );
+        if (exists.rowCount === 0) throw new NotFoundError('Task', taskId);
+        return;
+      }
 
       values.push(principal.userId);
       assignments.push(`updated_by = $${values.length}`);

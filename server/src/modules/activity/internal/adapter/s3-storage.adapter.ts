@@ -83,7 +83,41 @@ export class S3StorageAdapter implements StorageProvider {
     };
   }
 
-  async presignDownload(storageKey: string, filename: string): Promise<string> {
+  async put(input: {
+    tenantId: string;
+    filename: string;
+    contentType: string;
+    body: Uint8Array;
+  }): Promise<{ storageKey: string; sizeBytes: number }> {
+    // Generated, never derived from the filename — the same rule as uploads.
+    const storageKey = `${input.tenantId}/${newId()}${extensionOf(input.filename)}`;
+
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.options.bucket,
+        Key: storageKey,
+        ContentType: input.contentType,
+        ContentLength: input.body.byteLength,
+        Body: input.body,
+      }),
+    );
+
+    return { storageKey, sizeBytes: input.body.byteLength };
+  }
+
+  async get(storageKey: string): Promise<Uint8Array> {
+    const result = await this.client.send(
+      new GetObjectCommand({ Bucket: this.options.bucket, Key: storageKey }),
+    );
+    if (!result.Body) throw new Error(`Object ${storageKey} has no body.`);
+    return result.Body.transformToByteArray();
+  }
+
+  async presignDownload(
+    storageKey: string,
+    filename: string,
+    expiresInSeconds?: number,
+  ): Promise<string> {
     return getSignedUrl(
       this.client,
       new GetObjectCommand({
@@ -94,7 +128,7 @@ export class S3StorageAdapter implements StorageProvider {
         // would otherwise break the header.
         ResponseContentDisposition: `attachment; filename="${filename.replace(/["\\]/g, '')}"`,
       }),
-      { expiresIn: this.options.downloadExpirySeconds ?? 300 },
+      { expiresIn: expiresInSeconds ?? this.options.downloadExpirySeconds ?? 300 },
     );
   }
 

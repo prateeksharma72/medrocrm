@@ -306,6 +306,81 @@ export class LeadService {
   }
 
   /**
+   * FR-12.2's import preview: the duplicates `create` would stop on, without
+   * creating anything. Same normalisation, same rule, so the preview cannot
+   * disagree with the import it previews.
+   */
+  async findBlockingDuplicates(input: CreateLeadInput): Promise<DuplicateCandidate[]> {
+    const normalised = this.normalise(input);
+    const duplicates = await this.dedupe.findCandidates({
+      emails: normalised.emails,
+      phones: normalised.phones,
+      companyDomain: normalised.companyDomain,
+      firstName: input.firstName ?? null,
+      lastName: input.lastName ?? null,
+      company: input.company ?? null,
+    });
+    return duplicates.filter(DedupeService.isBlocking);
+  }
+
+  /** Fields `updateFields` may write, and the column each maps to. */
+  static readonly UPDATABLE_FIELDS = {
+    firstName: 'first_name',
+    lastName: 'last_name',
+    company: 'company',
+    website: 'website',
+    linkedinUrl: 'linkedin_url',
+    campaign: 'campaign',
+  } as const;
+
+  /**
+   * Overwrites named fields of an existing lead — FR-12.2's "update" dedupe
+   * strategy, and its rollback.
+   *
+   * A closed list of plain fields: an import may correct a name or a website,
+   * never an owner, a status or a score, which have rules of their own. Returns
+   * the previous values so the batch can put them back.
+   */
+  async updateFields(
+    leadId: string,
+    fields: Partial<Record<keyof typeof LeadService.UPDATABLE_FIELDS, string | null>>,
+  ): Promise<{ before: Record<string, string | null> }> {
+    const columns = LeadService.UPDATABLE_FIELDS;
+    const entries = Object.entries(fields).filter(([key]) => Object.hasOwn(columns, key)) as Array<
+      [keyof typeof columns, string | null]
+    >;
+
+    return this.db.transaction('lead.updateFields', async (tx) => {
+      const current = await tx.client.query<Record<string, string | null>>(
+        `SELECT first_name AS "firstName", last_name AS "lastName", company, website,
+                linkedin_url AS "linkedinUrl", campaign
+           FROM lead WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
+        [leadId],
+      );
+      const row = current.rows[0];
+      if (!row) throw new NotFoundError('Lead', leadId);
+      if (entries.length === 0) return { before: {} };
+
+      // Column names come from the closed map, never from the caller.
+      const sets = entries.map(([key], index) => `${columns[key]} = $${index + 2}`);
+      await tx.client.query(
+        `UPDATE lead SET ${sets.join(', ')}, updated_at = now(), updated_by = $${entries.length + 2}
+          WHERE id = $1`,
+        [leadId, ...entries.map(([, value]) => value), tx.context.userId],
+      );
+
+      const before = Object.fromEntries(entries.map(([key]) => [key, row[key] ?? null]));
+      await this.audit.writeDiff(tx, {
+        objectType: 'lead',
+        objectId: leadId,
+        before,
+        after: Object.fromEntries(entries),
+      });
+      return { before };
+    });
+  }
+
+  /**
    * FR-02.1's mandatory fields, as field-level errors.
    *
    * All of them at once rather than the first failure, so the form shows every

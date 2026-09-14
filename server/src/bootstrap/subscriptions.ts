@@ -108,7 +108,8 @@ export function buildSubscriptionRegistry(): SubscriptionRegistry {
   // quote — FR-07.
   registry.register({
     group: consumerGroup('quote'),
-    eventTypes: [DomainEventType.OpportunityCreated],
+    // QuoteSent renders the PDF in the worker (ADR-10), off the request path.
+    eventTypes: [DomainEventType.OpportunityCreated, DomainEventType.QuoteSent],
   });
 
   // automation — FR-08, MVP subset.
@@ -182,6 +183,10 @@ export function buildSubscriptionRegistry(): SubscriptionRegistry {
       // `reminder` flag, because a user may well want one and not the other.
       DomainEventType.TaskCreated,
       DomainEventType.QuoteApproved,
+      // FR-07.4: the approver is told a quote is waiting, and the requester is
+      // told the outcome either way.
+      DomainEventType.QuoteRejected,
+      DomainEventType.QuoteSubmittedForApproval,
       DomainEventType.ConnectionUnhealthy,
       DomainEventType.ActionFailed,
       DomainEventType.ImportCompleted,

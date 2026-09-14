@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { DomainEventType } from '@medro/shared';
+import { newId, type Uuid } from '../../../../shared-kernel/ids/uuidv7.js';
 import type { EventHandler } from '../../../../shared-kernel/outbox/consumer.js';
+import { publish } from '../../../../shared-kernel/outbox/publish.js';
 import { OpportunityService } from '../service/opportunity.service.js';
 
 /**
@@ -18,8 +20,127 @@ export class PipelineEventHandlers {
       [DomainEventType.LeadConverted]: this.onLeadConverted,
       [DomainEventType.SubscriptionRenewalDue]: this.onRenewalDue,
       [DomainEventType.ActivityLogged]: this.onActivityLogged,
+      [DomainEventType.QuoteSent]: this.onQuoteSent,
     };
   }
+
+  /**
+   * A sent quote becomes the deal's amount, and pulls the deal forward to the
+   * proposal stage (FR-07.3).
+   *
+   * Consumed here rather than written by `quote`, because the opportunity is
+   * this module's row (ADR-03).
+   *
+   * **Out-of-order safe.** `latest_quote_sent_at` only moves forward, so a late
+   * redelivery of an older version is a no-op rather than putting the older
+   * number back. **Forward-only on stage**: a deal already past the proposal
+   * stage — in negotiation, say — is not dragged backwards because a revised
+   * quote went out.
+   *
+   * The stage move is a SYSTEM move, not the user-facing gated one. The gate's
+   * exit checklist asks whether a quote was sent; this handler is that fact
+   * arriving, so re-asking a human to tick it would be asking them to confirm
+   * something the system already knows.
+   *
+   * On `amount_locked`: a deal with line items has a derived amount (FR-04.8).
+   * A sent quote is the more authoritative number — it is what the customer
+   * was actually offered — so it wins, and the lock is left in place for the
+   * next manual edit.
+   */
+  private readonly onQuoteSent: EventHandler = async (event, tx) => {
+    const { opportunityId, quoteId, totalAmount, totalAmountBase, currency, fxRate, sentAt } =
+      event.payload as {
+        opportunityId?: string;
+        quoteId?: string;
+        totalAmount?: number;
+        totalAmountBase?: number;
+        currency?: string;
+        fxRate?: number;
+        sentAt?: string;
+      };
+
+    if (typeof opportunityId !== 'string' || typeof sentAt !== 'string') return;
+
+    const applied = await tx.client.query<{ pipeline_id: string; stage_id: string; status: string }>(
+      `UPDATE opportunity
+          SET amount = $2, amount_base = $3, currency = $4, fx_rate = $5,
+              latest_quote_id = $6, latest_quote_sent_at = $7::timestamptz,
+              updated_at = now()
+        WHERE id = $1
+          AND (latest_quote_sent_at IS NULL OR latest_quote_sent_at <= $7::timestamptz)
+        RETURNING pipeline_id, stage_id, status::text`,
+      [
+        opportunityId,
+        totalAmount ?? 0,
+        totalAmountBase ?? 0,
+        currency ?? 'INR',
+        fxRate ?? 1,
+        quoteId ?? null,
+        sentAt,
+      ],
+    );
+
+    const deal = applied.rows[0];
+    // Nothing updated: an older quote's event arriving late. Nothing to move.
+    if (!deal || deal.status !== 'open') return;
+
+    const stages = await tx.client.query<{
+      current_position: number;
+      target_id: string | null;
+      target_key: string | null;
+      target_position: number | null;
+      target_probability: number | null;
+    }>(
+      `SELECT cur.position AS current_position,
+              tgt.id AS target_id, tgt.key AS target_key,
+              tgt.position AS target_position, tgt.probability AS target_probability
+         FROM stage cur
+         LEFT JOIN LATERAL (
+           SELECT id, key, position, probability FROM stage
+            WHERE pipeline_id = $2 AND key IN ('proposal_sent', 'proposal')
+              AND deleted_at IS NULL
+            ORDER BY position LIMIT 1
+         ) tgt ON true
+        WHERE cur.id = $1`,
+      [deal.stage_id, deal.pipeline_id],
+    );
+
+    const row = stages.rows[0];
+    if (!row?.target_id || row.target_position === null) return;
+    // Forward only.
+    if (row.current_position >= row.target_position) return;
+
+    await tx.client.query(
+      `UPDATE opportunity
+          SET stage_id = $2, stage_entered_at = now(),
+              probability = CASE WHEN probability_overridden THEN probability ELSE $3 END,
+              updated_at = now()
+        WHERE id = $1`,
+      [opportunityId, row.target_id, row.target_probability ?? 0],
+    );
+
+    await tx.client.query(
+      `INSERT INTO opportunity_stage_history
+         (id, tenant_id, opportunity_id, from_stage_id, to_stage_id, changed_by)
+       VALUES ($1, $2, $3, $4, $5, NULL)`,
+      [newId(), tx.context.tenantId, opportunityId, deal.stage_id, row.target_id],
+    );
+
+    await publish(tx, {
+      type: DomainEventType.StageChanged,
+      aggregateType: 'opportunity',
+      aggregateId: opportunityId as Uuid,
+      payload: {
+        opportunityId,
+        fromStageId: deal.stage_id,
+        toStageId: row.target_id,
+        toStageKey: row.target_key,
+        status: 'open',
+        cause: 'quote_sent',
+        quoteId: quoteId ?? null,
+      },
+    });
+  };
 
   /**
    * Copies the qualification snapshot onto the converted deal (FR-02.12).

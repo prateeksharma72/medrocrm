@@ -213,13 +213,15 @@ calendar sync is on the CUT list.
 
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
-| FR-07.1 | Price book: services rate cards/packages/retainers + MedroWorks per-employee plans with tiers | P0 | TODO |
-| FR-07.2 | Multi-currency price books (INR, AED, USD) and tax handling (GST, VAT, none) | P0 | TODO |
-| FR-07.3 | Quote builder with discounts, validity, milestones, T&Cs, branded PDF, versioning | P0 | TODO |
-| FR-07.4 | Approval rules (discount > 15% or value > ₹10 lakh, configurable) before send | P0 | TODO |
-| FR-07.5 | Proposal/SOW generation from templates with merge fields; DOCX/PDF export | P1 | TODO |
+| FR-07.1 | Price book: services rate cards/packages/retainers + MedroWorks per-employee plans with tiers | P0 | DONE |
+| FR-07.2 | Multi-currency price books (INR, AED, USD) and tax handling (GST, VAT, none) | P0 | DONE |
+| FR-07.3 | Quote builder with discounts, validity, milestones, T&Cs, branded PDF, versioning | P0 | DONE |
+| FR-07.4 | Approval rules (discount > 15% or value > ₹10 lakh, configurable) before send | P0 | DONE |
+| FR-07.5 | Proposal/SOW generation from templates with merge fields; DOCX/PDF export | P1 | WIP |
 | FR-07.6 | E-signature hand-off and signed-document capture on the deal | P1 | TODO |
 | FR-07.7 | Hosted quote acceptance page with public token | P2 | DEFERRED |
+
+**Day 5 note (FR-07).** Price book with versioned prices and volume tiers; MedroWorks subscription MRR now reads the `price` table through the `PLAN_PRICING` port. Tax follows the customer country (GST 18% split CGST/SGST, UAE VAT 5%, US none), tax-inclusive display extracts tax. A sent quote is never edited — an edit is version+1 and sending it supersedes the previous one; sending publishes `QuoteSent` and `pipeline` moves the deal to Proposal Sent with the quote total (out-of-order safe). Approval evaluates every rule (discount > 15% on the quote or any line, Services > ₹10L base), blocks send, forbids self-approval, and notifies approvers and the requester. PDFs render in the worker through headless Chromium, offline, stored to S3 with the version in the filename. **FR-07.5 is `WIP`:** SOW templates merge escaped fields and render to PDF; there is no DOCX export and no template editor. FR-07.6 (e-signature) is untouched.
 
 ## FR-08 Automation and Workflow Engine
 
@@ -249,12 +251,14 @@ whatever the sweep does.
 
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
-| FR-09.1 | Role-based default dashboards (Founder, Rep, CSM, Marketing) under 3 s | P0 | TODO |
-| FR-09.2 | Standard report suite with date/owner/pipeline/territory/source filters and CSV/XLSX export | P0 | TODO |
+| FR-09.1 | Role-based default dashboards (Founder, Rep, CSM, Marketing) under 3 s | P0 | DONE |
+| FR-09.2 | Standard report suite with date/owner/pipeline/territory/source filters and CSV/XLSX export | P0 | WIP |
 | FR-09.3 | Custom report builder with save, share and scheduled email delivery | P1 | DEFERRED |
 | FR-09.4 | Weekly automatic forecast snapshots for accuracy tracking | P0 | DEFERRED |
 | FR-09.5 | Targets/quotas per rep, team and period with attainment tracking | P0 | DONE |
 | FR-09.6 | Data warehouse export / BI connector | P2 | DEFERRED |
+
+**Day 5 note (FR-09.1, FR-09.2).** The read models are RLS tables rebuilt hourly per tenant, **not** materialised views: a materialised view cannot carry RLS, and its refresh runs as `crm_migrate`, which has no BYPASSRLS and would build it empty. Founder, Rep and CSM dashboards and nine standard reports (funnel, stage conversion/velocity, win/loss, activity per rep, SLA, coverage, trial-to-paid, MRR movement, territory) apply the record ACL on aggregates. Dashboards are proven under 3 s with plan assertions at 20k deals and 20k leads. **The Marketing dashboard is not built** — its widgets are attribution, which the MVP cut. **FR-09.2 is `WIP`:** CSV export goes through `POST /exports`; XLSX export is not built.
 
 **MVP note.** FR-09.6 and FR-09.3 are cut, and FR-09.4 with them, so FR-04.6 and FR-09.5 close on live weighted pipeline and attainment only — there is no historical snapshot to compare against until FR-09.4 is scheduled.
 
@@ -300,12 +304,14 @@ Per-system delivery (FRD FR-10 table):
 
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
-| FR-12.1 | Global search across all objects with typeahead and filters, under 500 ms at 1M records | P0 | TODO |
-| FR-12.2 | CSV/XLSX import wizard with mapping, validation preview, dedupe strategy and batch rollback | P0 | TODO |
-| FR-12.3 | Export with permission checks, exporting-user watermark and audit entry | P0 | TODO |
+| FR-12.1 | Global search across all objects with typeahead and filters, under 500 ms at 1M records | P0 | WIP |
+| FR-12.2 | CSV/XLSX import wizard with mapping, validation preview, dedupe strategy and batch rollback | P0 | DONE |
+| FR-12.3 | Export with permission checks, exporting-user watermark and audit entry | P0 | DONE |
 | FR-12.4 | Custom fields per object with layout editor and per-role visibility, no deployment | P0 | DONE |
 | FR-12.5 | Retention and deletion: 30-day recycle bin, admin hard delete, right-to-erasure workflow | P0 | TODO |
 | FR-12.6 | Attachments with versioning, virus scan and configurable size limit | P0 | TODO |
+
+**Day 5 note (FR-12.1–12.3).** Search: generated `search_vector` + GIN on lead, contact, account, opportunity and note, trigram fallback for typos, email exact match, ACL per group (notes inherit their parent record). **FR-12.1 is `WIP`:** p95 is proven under 500 ms at 50k leads, not at the 1M records the criterion names. Import: CSV and XLSX for **leads**, through `LeadService.create` row by row, 1,000-row chunks with a per-row ledger (resumable), skip/update/merge, error file, rollback (merges are reported as not reversible). Throughput measured at ~60 ms/row. Export: record ACL, 200-row cap without `export.bulk`, `exported_by` watermark on every row, audit entry, 24-hour signed link emailed.
 
 ## FR-13 Notifications
 
@@ -375,17 +381,19 @@ NFRs are verified by tests, load runs and infrastructure review rather than by a
 | NFR-01 | Performance | P95 page ≤ 2 s, P95 API ≤ 300 ms at 1M leads / 200k accounts / 10M activities; search ≤ 500 ms | TODO |
 | NFR-02 | Scalability | Horizontal scaling of API and worker tiers; jobs isolated from web traffic; 100 → 1,000 users | TODO |
 | NFR-03 | Availability | 99.9% monthly; sync degrades gracefully with queued retry; integration status page | TODO |
-| NFR-04 | Security | OWASP ASVS L2, TLS 1.2+, AES-256 at rest, managed vault, rate limiting, CI dependency scanning, annual pentest | TODO |
+| NFR-04 | Security | OWASP ASVS L2, TLS 1.2+, AES-256 at rest, managed vault, rate limiting, CI dependency scanning, annual pentest | WIP |
 | NFR-05 | Data residency | Primary data in AWS ap-south-1; regional data-plane option reserved | TODO |
 | NFR-06 | Privacy | DPDP 2023, GDPR, UAE PDPL; consent, purpose limitation, erasure, access requests | TODO |
 | NFR-07 | Backup & DR | Daily backups + 35-day PITR; RPO ≤ 15 min, RTO ≤ 4 h; quarterly restore drills | TODO |
 | NFR-08 | Observability | Structured logs, metrics, traces; alerts on error rate, queue lag, sync failures, scheduler health | TODO |
 | NFR-09 | Auditability | All mutations and access-relevant events audited; append-only storage | TODO |
 | NFR-10 | Usability | Core actions ≤ 3 clicks; keyboard shortcuts; design system shared with MedroWorks | TODO |
-| NFR-11 | Maintainability | Enforced module boundaries; ≥ 80% unit coverage on domain logic; API-first | TODO |
+| NFR-11 | Maintainability | Enforced module boundaries; ≥ 80% unit coverage on domain logic; API-first | WIP |
 | NFR-12 | Compatibility | Latest two versions of Chrome, Edge, Safari, Firefox; iOS 16+ / Android 11+ | TODO |
 | NFR-13 | Localisation | UTC storage with user-timezone display; per-locale formats; RTL-ready | TODO |
 | NFR-14 | Extensibility | Custom fields, workflows and webhooks without code changes; plugin points for new channels | TODO |
+
+**Day 5 note (NFR-04, NFR-11).** Built: helmet with a deny-all CSP, a CORS allowlist from `CORS_ORIGINS` (wildcards refused at boot), per-IP and per-token Redis rate limits that fail open, Zod on every route (a test scans every controller and another walks all routes with hostile input asserting no 5xx), UUID route params enforced globally, no internals in 5xx bodies, a request id on every response and log line, and CI failing on high/critical advisories (transitive fixes pinned in `pnpm.overrides`). Not built: TLS/KMS/vault are infrastructure (Terraform), ASVS L2 has not been assessed, no pentest. NFR-11: the OpenAPI 3.1 document is generated from the mounted routes plus the Zod schemas and `packages/api-client` is generated from it; coverage is not yet measured.
 
 ---
 

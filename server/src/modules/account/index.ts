@@ -51,3 +51,8 @@ export {
   type AccountPanelProvider,
 } from './dto/account-panels.contract.js';
 export { PRICING, computeMrr } from './internal/domain/pricing.js';
+export {
+  PLAN_PRICING,
+  type PlanPrice,
+  type PlanPricing,
+} from './dto/plan-pricing.contract.js';

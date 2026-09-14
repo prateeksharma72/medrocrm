@@ -1,3 +1,4 @@
+import { qs } from '../../../../shared-kernel/http/query-schemas.js';
 import {
   Body,
   Controller,
@@ -22,6 +23,16 @@ import { LineItemService } from '../service/line-item.service.js';
 import { OpportunityService } from '../service/opportunity.service.js';
 import { StageService } from '../service/stage.service.js';
 
+/** NFR-04: every query is parsed. */
+export const listQuerySchema = qs.object({
+  filter: qs.text(2000),
+  sort: qs.text(100),
+  limit: qs.limit(),
+  cursor: qs.cursor(),
+});
+export const staleQuerySchema = qs.object({ pipeline: qs.text(60) });
+export const requirementsQuerySchema = qs.object({ stage: qs.requiredText(60) });
+
 /**
  * `/api/v1/opportunities` — FR-04.2 to FR-04.9.
  *
@@ -43,17 +54,10 @@ export class OpportunitiesController {
   @RequirePermission('deal.read')
   async list(
     @CurrentUser() principal: SecurityPrincipal,
-    @Query('filter') filter?: string,
-    @Query('sort') sort?: string,
-    @Query('limit') limit?: string,
-    @Query('cursor') cursor?: string,
+    @Query() query: Record<string, unknown>,
   ) {
-    return this.opportunities.list(principal, {
-      filter,
-      sort,
-      limit: limit ? Number(limit) : undefined,
-      cursor,
-    });
+    const { filter, sort, limit, cursor } = listQuerySchema.parse(query);
+    return this.opportunities.list(principal, { filter, sort, limit, cursor });
   }
 
   /** FR-04.4's Stale Deals list. Above `:id` so the literal path wins. */
@@ -61,9 +65,9 @@ export class OpportunitiesController {
   @RequirePermission('deal.read')
   async stale(
     @CurrentUser() principal: SecurityPrincipal,
-    @Query('pipeline') pipelineKey?: string,
+    @Query() query: Record<string, unknown>,
   ) {
-    return this.opportunities.stale(principal, pipelineKey);
+    return this.opportunities.stale(principal, staleQuerySchema.parse(query).pipeline);
   }
 
   @Post()
@@ -115,9 +119,9 @@ export class OpportunitiesController {
   async requirements(
     @CurrentUser() principal: SecurityPrincipal,
     @Param('id') id: string,
-    @Query('stage') stageKey: string,
+    @Query() query: Record<string, unknown>,
   ) {
-    return this.stages.requirementsFor(principal, id, stageKey);
+    return this.stages.requirementsFor(principal, id, requirementsQuerySchema.parse(query).stage);
   }
 
   @Get(':id/history')

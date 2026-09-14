@@ -1,3 +1,4 @@
+import { qs } from '../../../../shared-kernel/http/query-schemas.js';
 import {
   Body,
   Controller,
@@ -21,6 +22,16 @@ import { ActivityService } from '../service/activity.service.js';
 import { AttachmentService } from '../service/attachment.service.js';
 import { NoteService } from '../service/note.service.js';
 import { TaskService } from '../service/task.service.js';
+
+export const timelineQuerySchema = qs.object({
+  type: qs.oneOf(['call', 'meeting', 'demo', 'note', 'email', 'whatsapp', 'task', 'system']),
+  userId: qs.uuid(),
+  cursor: qs.cursor(),
+  limit: qs.limit(),
+});
+
+/** NFR-04: every body and query is parsed. */
+export const pinBodySchema = qs.object({ pinned: qs.boolean().optional() });
 
 /**
  * `/api/v1/activities` — FR-05.1, FR-05.2, FR-05.3.
@@ -46,21 +57,14 @@ export class ActivitiesController {
     @CurrentUser() principal: SecurityPrincipal,
     @Param('relatedType') relatedType: string,
     @Param('relatedId') relatedId: string,
-    @Query('type') type?: string,
-    @Query('userId') userId?: string,
-    @Query('cursor') cursor?: string,
-    @Query('limit') limit?: string,
+    @Query() query: Record<string, unknown>,
   ) {
+    const { type, userId, cursor, limit } = timelineQuerySchema.parse(query);
     return this.activities.timeline(
       principal,
       assertRelatedType(relatedType),
       relatedId,
-      {
-        type,
-        userId,
-        cursor,
-        limit: limit ? Number(limit) : undefined,
-      },
+      { type, userId, cursor, limit },
     );
   }
 
@@ -171,7 +175,7 @@ export class ActivitiesController {
     @Param('id') id: string,
     @Body() body: unknown,
   ) {
-    const pinned = (body as { pinned?: boolean } | null)?.pinned !== false;
+    const pinned = pinBodySchema.parse(body ?? {}).pinned !== false;
     await this.notes.setPinned(principal, id, pinned);
     return { pinned };
   }

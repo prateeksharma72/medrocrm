@@ -25,6 +25,11 @@ export type {
   DuplicateWarning,
 } from './internal/service/lead.service.js';
 
+/** FR-12.2's "merge" dedupe strategy reuses the FR-02.5 merge as it is. */
+export { MergeService } from './internal/service/merge.service.js';
+export type { MergeInput, MergeResult } from './internal/service/merge.service.js';
+export type { DuplicateCandidate } from './internal/service/dedupe.service.js';
+
 export { LeadListService } from './internal/service/lead-list.service.js';
 export type {
   LeadListRow,

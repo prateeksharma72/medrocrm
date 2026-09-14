@@ -1,3 +1,4 @@
+import { qs } from '../../../../shared-kernel/http/query-schemas.js';
 import {
   Body,
   Controller,
@@ -11,6 +12,21 @@ import { hasScope, type SecurityPrincipal } from '../../../../shared-kernel/secu
 import { CurrentUser, RequirePermission } from '../../../identity/index.js';
 import { createQuotaRequestSchema } from '../../dto/opportunity.dto.js';
 import { ForecastService } from '../service/forecast.service.js';
+
+/** NFR-04: every query is parsed. */
+export const forecastQuerySchema = qs.object({
+  granularity: qs.oneOf(['month', 'quarter']),
+  pipelineId: qs.uuid(),
+  ownerId: qs.uuid(),
+  groupBy: qs.oneOf(['owner']),
+  from: qs.date(),
+  to: qs.date(),
+});
+export const attainmentQuerySchema = qs.object({
+  periodStart: qs.date(),
+  userId: qs.uuid(),
+  teamId: qs.uuid(),
+});
 
 /**
  * `/api/v1/forecast` and `/api/v1/quotas` — FR-04.6, FR-09.5.
@@ -29,13 +45,9 @@ export class ForecastController {
   @RequirePermission('report.read')
   async weighted(
     @CurrentUser() principal: SecurityPrincipal,
-    @Query('granularity') granularity?: string,
-    @Query('pipelineId') pipelineId?: string,
-    @Query('ownerId') ownerId?: string,
-    @Query('groupBy') groupBy?: string,
-    @Query('from') from?: string,
-    @Query('to') to?: string,
+    @Query() query: Record<string, unknown>,
   ) {
+    const { granularity, pipelineId, ownerId, groupBy, from, to } = forecastQuerySchema.parse(query);
     return this.forecast.forecast(principal, {
       granularity: granularity === 'quarter' ? 'quarter' : 'month',
       pipelineId,
@@ -57,10 +69,9 @@ export class ForecastController {
   @RequirePermission('report.read')
   async attainment(
     @CurrentUser() principal: SecurityPrincipal,
-    @Query('periodStart') periodStart?: string,
-    @Query('userId') userId?: string,
-    @Query('teamId') teamId?: string,
+    @Query() query: Record<string, unknown>,
   ) {
+    const { periodStart, userId, teamId } = attainmentQuerySchema.parse(query);
     return this.forecast.attainment(principal, { periodStart, userId, teamId });
   }
 

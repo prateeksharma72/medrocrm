@@ -1,3 +1,4 @@
+import { qs } from '../../../../shared-kernel/http/query-schemas.js';
 import {
   Body,
   Controller,
@@ -16,6 +17,14 @@ import {
   updateRuleRequestSchema,
 } from '../../dto/automation.dto.js';
 import { AutomationService } from '../service/automation.service.js';
+
+/** NFR-04: every body and query is parsed. */
+export const enabledBodySchema = qs.object({ enabled: qs.boolean().optional() });
+export const executionsQuerySchema = qs.object({
+  ruleId: qs.uuid(),
+  relatedId: qs.uuid(),
+  limit: qs.limit(),
+});
 
 /**
  * `/api/v1/admin/automation` — FR-08 (MVP subset), FR-16.1.
@@ -67,7 +76,7 @@ export class AutomationController {
     @Param('id') id: string,
     @Body() body: unknown,
   ) {
-    const enabled = (body as { enabled?: boolean } | null)?.enabled !== false;
+    const enabled = enabledBodySchema.parse(body ?? {}).enabled !== false;
     await this.automation.update(principal, id, { enabled });
     return { enabled };
   }
@@ -93,14 +102,9 @@ export class AutomationController {
   @RequirePermission('audit.read')
   async executions(
     @CurrentUser() principal: SecurityPrincipal,
-    @Query('ruleId') ruleId?: string,
-    @Query('relatedId') relatedId?: string,
-    @Query('limit') limit?: string,
+    @Query() query: Record<string, unknown>,
   ) {
-    return this.automation.executions(principal, {
-      ruleId,
-      relatedId,
-      limit: limit ? Number(limit) : undefined,
-    });
+    const { ruleId, relatedId, limit } = executionsQuerySchema.parse(query);
+    return this.automation.executions(principal, { ruleId, relatedId, limit });
   }
 }

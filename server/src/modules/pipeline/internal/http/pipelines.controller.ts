@@ -1,3 +1,4 @@
+import { qs } from '../../../../shared-kernel/http/query-schemas.js';
 import {
   Body,
   Controller,
@@ -16,6 +17,14 @@ import { CurrentUser, RequirePermission } from '../../../identity/index.js';
 import { BoardService } from '../service/board.service.js';
 import { PipelineConfigService } from '../service/pipeline-config.service.js';
 
+/** NFR-04: every query is parsed. */
+export const boardQuerySchema = qs.object({
+  ownerId: qs.uuid(),
+  territoryId: qs.uuid(),
+  businessLine: qs.oneOf(['services', 'medroworks', 'both']),
+  minAmount: qs.nonNegative(),
+});
+
 /**
  * `/api/v1/pipelines` — FR-04.1.
  *
@@ -25,7 +34,7 @@ import { PipelineConfigService } from '../service/pipeline-config.service.js';
  * capabilities, to Manager as well ("Configure pipelines/fields: Pipelines").
  * That is exactly why it is a separate permission from `field.configure`.
  */
-const stageSchema = z.object({
+export const stageSchema = z.object({
   name: z.string().min(1).max(120),
   key: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/),
   position: z.number().int().min(0).max(999),
@@ -36,7 +45,7 @@ const stageSchema = z.object({
   stagnationDays: z.number().int().min(1).max(365).nullish(),
 });
 
-const updateStageSchema = stageSchema
+export const updateStageSchema = stageSchema
   .pick({
     name: true,
     position: true,
@@ -77,17 +86,10 @@ export class PipelinesController {
   async board(
     @CurrentUser() principal: SecurityPrincipal,
     @Param('key') key: string,
-    @Query('ownerId') ownerId?: string,
-    @Query('territoryId') territoryId?: string,
-    @Query('businessLine') businessLine?: string,
-    @Query('minAmount') minAmount?: string,
+    @Query() query: Record<string, unknown>,
   ) {
-    return this.boards.board(principal, key, {
-      ownerId,
-      territoryId,
-      businessLine,
-      minAmount: minAmount ? Number(minAmount) : undefined,
-    });
+    const { ownerId, territoryId, businessLine, minAmount } = boardQuerySchema.parse(query);
+    return this.boards.board(principal, key, { ownerId, territoryId, businessLine, minAmount });
   }
 
   @Post(':key/stages')

@@ -33,6 +33,8 @@ import { NotificationJobs } from '../src/modules/notification/internal/jobs/noti
 import { NullMailSender } from '../src/modules/notification/internal/adapter/smtp-mail.adapter.js';
 import { AutomationEngine } from '../src/modules/automation/internal/service/automation.engine.js';
 import { AutomationJobs } from '../src/modules/automation/internal/jobs/automation.jobs.js';
+import { ReportingJobs } from '../src/modules/reporting/internal/jobs/reporting.jobs.js';
+import { ReadModelRefresher } from '../src/modules/reporting/internal/service/read-model.refresher.js';
 import { asSuperuser } from './support/identity-fixture.js';
 import { removeTenant, seedSecondTenant, type SeededTenant } from './support/second-tenant.js';
 
@@ -350,6 +352,50 @@ describe('scheduled jobs: every sweep, outer entry point, two tenants', () => {
       client.query(`SELECT 1 FROM pg_class WHERE relname = $1`, [recent]),
     );
     expect(stillThere.rowCount).toBe(1);
+  });
+
+  it('FR-09.1: the hourly read-model rebuild writes rows for BOTH tenants', async () => {
+    const reportingJobs = new ReportingJobs(
+      redis,
+      new ReadModelRefresher(db, new TenantDirectory([first.tenantId, second.tenantId])),
+    );
+
+    const result = await reportingJobs.refreshReadModels();
+
+    expect(result.tenants).toBe(2);
+    for (const tenant of [first, second]) {
+      // Each tenant's fixture has leads, an open deal and a subscription.
+      expect(result.rows[tenant.tenantId]?.lead_funnel_daily).toBeGreaterThan(0);
+      expect(result.rows[tenant.tenantId]?.pipeline_daily).toBeGreaterThan(0);
+      expect(result.rows[tenant.tenantId]?.mrr_monthly).toBeGreaterThan(0);
+
+      expect(
+        await countFor(
+          `SELECT count(*) AS total FROM report_pipeline_daily WHERE tenant_id = $1`,
+          tenant.tenantId,
+        ),
+      ).toBeGreaterThan(0);
+      expect(
+        await countFor(
+          `SELECT count(*) AS total FROM report_refresh WHERE tenant_id = $1`,
+          tenant.tenantId,
+        ),
+      ).toBe(5);
+    }
+
+    // A rebuild replaces rather than appends: running it again leaves the same
+    // number of rows.
+    const before = await countFor(
+      `SELECT count(*) AS total FROM report_lead_funnel_daily WHERE tenant_id = $1`,
+      first.tenantId,
+    );
+    await reportingJobs.refreshReadModels();
+    expect(
+      await countFor(
+        `SELECT count(*) AS total FROM report_lead_funnel_daily WHERE tenant_id = $1`,
+        first.tenantId,
+      ),
+    ).toBe(before);
   });
 
   // --- The convention itself ----------------------------------------------

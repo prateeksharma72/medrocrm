@@ -10,6 +10,11 @@ import {
   SmtpMailAdapter,
   type MailSender,
 } from '../modules/notification/index.js';
+import {
+  ChromiumPdfRenderer,
+  PDF_RENDERER,
+  type PdfRenderer,
+} from '../modules/quote/index.js';
 import { readConfig } from './config.js';
 
 /**
@@ -62,7 +67,13 @@ const config = readConfig();
             })
           : new NullMailSender(),
     },
+    {
+      // ADR-10. One lazily launched Chromium per process; it runs offline, so a
+      // template cannot be made to fetch anything.
+      provide: PDF_RENDERER,
+      useFactory: (): PdfRenderer => new ChromiumPdfRenderer(),
+    },
   ],
-  exports: [STORAGE_PROVIDER, MAIL_SENDER],
+  exports: [STORAGE_PROVIDER, MAIL_SENDER, PDF_RENDERER],
 })
 export class AdaptersModule {}

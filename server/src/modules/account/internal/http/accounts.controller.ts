@@ -1,3 +1,4 @@
+import { qs } from '../../../../shared-kernel/http/query-schemas.js';
 import {
   Body,
   Controller,
@@ -23,6 +24,15 @@ import { AccountService } from '../service/account.service.js';
 import { AccountViewService } from '../service/account-view.service.js';
 import { SubscriptionService } from '../service/subscription.service.js';
 
+/** NFR-04: every query is parsed. Shared by the list routes of this controller. */
+export const listQuerySchema = qs.object({
+  filter: qs.text(2000),
+  sort: qs.text(100),
+  limit: qs.limit(),
+  cursor: qs.cursor(),
+});
+export const accountViewQuerySchema = qs.object({ view: qs.oneOf(['full']) });
+
 /**
  * `/api/v1/accounts` — FR-03.1, FR-03.3, FR-03.4, FR-03.6.
  *
@@ -43,17 +53,10 @@ export class AccountsController {
   @RequirePermission('account.read')
   async list(
     @CurrentUser() principal: SecurityPrincipal,
-    @Query('filter') filter?: string,
-    @Query('sort') sort?: string,
-    @Query('limit') limit?: string,
-    @Query('cursor') cursor?: string,
+    @Query() query: Record<string, unknown>,
   ) {
-    return this.accounts.list(principal, {
-      filter,
-      sort,
-      limit: limit ? Number(limit) : undefined,
-      cursor,
-    });
+    const { filter, sort, limit, cursor } = listQuerySchema.parse(query);
+    return this.accounts.list(principal, { filter, sort, limit, cursor });
   }
 
   /**
@@ -88,8 +91,9 @@ export class AccountsController {
   async get(
     @CurrentUser() principal: SecurityPrincipal,
     @Param('id') id: string,
-    @Query('view') view?: string,
+    @Query() query: Record<string, unknown>,
   ) {
+    const { view } = accountViewQuerySchema.parse(query);
     if (view === 'full') return this.view.view(principal, id);
     return this.accounts.get(principal, id);
   }

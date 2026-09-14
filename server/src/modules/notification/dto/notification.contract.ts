@@ -92,6 +92,26 @@ export const NOTIFICATION_CATALOGUE: readonly NotificationDefinition[] = [
     urgent: false,
     defaultChannels: ['in_app'],
   },
+  // FR-07.4. Email by default on all three: an approval is someone else waiting,
+  // and a quote the customer asked for sits unsent until it is decided.
+  {
+    key: 'quote.approval_requested',
+    label: 'A quote needs your approval',
+    urgent: false,
+    defaultChannels: ['in_app', 'email'],
+  },
+  {
+    key: 'quote.approved',
+    label: 'Your quote is approved',
+    urgent: false,
+    defaultChannels: ['in_app', 'email'],
+  },
+  {
+    key: 'quote.rejected',
+    label: 'Your quote is rejected',
+    urgent: false,
+    defaultChannels: ['in_app', 'email'],
+  },
 ];
 
 const BY_KEY = new Map(NOTIFICATION_CATALOGUE.map((entry) => [entry.key, entry]));

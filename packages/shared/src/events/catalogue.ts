@@ -48,6 +48,11 @@ export const DomainEventType = {
   // quote (FR-07)
   QuoteSent: 'quote.QuoteSent',
   QuoteApproved: 'quote.QuoteApproved',
+  // Not in TAD Appendix B, which names only the approval. FR-07.4 requires the
+  // requester to be notified of a rejection too, and inferring "rejected" from
+  // the absence of an approval would make that notification impossible.
+  QuoteRejected: 'quote.QuoteRejected',
+  QuoteSubmittedForApproval: 'quote.QuoteSubmittedForApproval',
   SignatureCompleted: 'quote.SignatureCompleted',
 
   // automation (FR-08)

@@ -1,3 +1,4 @@
+import { qs } from '../../../../shared-kernel/http/query-schemas.js';
 import {
   Body,
   Controller,
@@ -16,6 +17,12 @@ import {
 } from '../../dto/account.dto.js';
 import { SubscriptionService } from '../service/subscription.service.js';
 
+/** NFR-04: the MRR calculator's inputs, bounded. */
+export const quoteQuerySchema = qs.object({
+  employees: qs.positiveInt(),
+  foundingPartner: qs.flag(),
+});
+
 /** `/api/v1/subscriptions` — FR-03.5, the MedroWorks panel. */
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -32,14 +39,9 @@ export class SubscriptionsController {
    */
   @Get('quote')
   @RequirePermission('account.read')
-  quote(
-    @Query('employees') employees: string,
-    @Query('foundingPartner') foundingPartner?: string,
-  ) {
-    return this.subscriptions.quote(
-      Number(employees),
-      foundingPartner === 'true',
-    );
+  quote(@Query() query: Record<string, unknown>) {
+    const { employees, foundingPartner } = quoteQuerySchema.parse(query);
+    return this.subscriptions.quote(employees, foundingPartner ?? false);
   }
 
   @Post()
