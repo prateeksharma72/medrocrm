@@ -195,11 +195,40 @@ async function partitionExists(
   return (result.rowCount ?? 0) > 0;
 }
 
-/** `FOR VALUES FROM ('2026-09-01') TO ('2026-10-01')` → the TO date. */
+/**
+ * The upper bound of a partition, from what `pg_get_expr` actually returns.
+ *
+ * For a `timestamptz` key that is
+ * `FOR VALUES FROM ('2026-09-01 00:00:00+00') TO ('2026-10-01 00:00:00+00')` —
+ * a full timestamp, not the bare date the DDL was written with. Appending
+ * `T00:00:00Z` to that produces an Invalid Date, which this function used to
+ * report as "cannot parse" and the caller treated as "do not drop". Retention
+ * would therefore have run forever without ever dropping anything, and the
+ * three-year rule in FR-14.1 would have been quietly unenforced.
+ *
+ * So: parse what is there, and fall back to the date-only form.
+ */
 function upperBoundOf(bound: string): Date | null {
   const match = /TO \('([^']+)'/.exec(bound);
   if (!match?.[1]) return null;
-  const parsed = new Date(`${match[1]}T00:00:00Z`);
+
+  const raw = match[1].trim();
+
+  // Three shapes have to survive this:
+  //   `2019-02-01`                  — a date-only key
+  //   `2019-02-01 00:00:00+00`      — what PostgreSQL prints for timestamptz
+  //   `2019-02-01 00:00:00+05:30`   — the same, away from UTC
+  //
+  // The middle one is the trap. A space instead of `T` makes it non-ISO, and
+  // `+00` without minutes is not a valid offset either — `new Date()` returns
+  // Invalid Date for it, which this function reported as "cannot parse" and the
+  // caller read as "do not drop". Retention would have run forever, dropping
+  // nothing, and FR-14.1's three-year rule would have been quietly unenforced.
+  const iso = raw.includes(' ')
+    ? raw.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00')
+    : `${raw}T00:00:00Z`;
+
+  const parsed = new Date(iso);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 

@@ -111,68 +111,84 @@ export class LeadJobs {
   private startSlaWorker(): void {
     const worker = new Worker(
       SLA_SWEEP_QUEUE,
-      async () => {
-        let due: Awaited<ReturnType<SlaService['dueTimers']>> = [];
-
-        // A scope per tenant, then an ordinary query. Reading across tenants
-        // first returned nothing — RLS matches no rows outside a scope — which
-        // is why no SLA breach ever fired before this was fixed.
-        for (const tenantId of this.tenants.all()) {
-          await runAsSystem(tenantId, 'lead.slaSweep', newId(), async () => {
-            due = await this.sla.dueTimers();
-
-            for (const timer of due) {
-              await this.db.transaction('lead.slaFire', async (tx) => {
-                // `markFired` is the idempotency guard: a timer already fired
-                // or cancelled returns false and nothing else happens. That is
-                // what makes the catch-up after downtime safe.
-                const claimed = await this.sla.markFired(tx, timer.id);
-                if (!claimed) return;
-
-                if (timer.kind === 'warning') {
-                  // 50% elapsed. No state change on the lead — this is purely
-                  // a nudge, and marking anything would make the breach timer
-                  // think it had been handled.
-                  await publish(tx, {
-                    type: DomainEventType.SlaBreached,
-                    aggregateType: 'lead',
-                    aggregateId: timer.leadId,
-                    payload: { leadId: timer.leadId, kind: 'warning' },
-                  });
-                  return;
-                }
-
-                const breached = await this.sla.recordBreach(tx, timer.leadId);
-                if (!breached) return;
-
-                await this.audit.write(tx, {
-                  action: 'update',
-                  objectType: 'lead',
-                  objectId: timer.leadId,
-                  after: { slaBreachedAt: new Date().toISOString() },
-                });
-
-                // The notification module (FR-13) consumes this and escalates
-                // to the owner's manager. Published now even though nothing
-                // listens yet, because the producer must not change when a
-                // subscriber appears (ADR-03).
-                await publish(tx, {
-                  type: DomainEventType.SlaBreached,
-                  aggregateType: 'lead',
-                  aggregateId: timer.leadId,
-                  payload: { leadId: timer.leadId, kind: 'breach' },
-                });
-              });
-            }
-          });
-        }
-
-        return { fired: due.length };
-      },
+      async () => this.sweepSlaTimers(),
       { connection: this.redis.duplicate(), concurrency: 1 },
     );
 
     this.workers.push(worker);
+  }
+
+  /**
+   * Fires every due SLA timer, across every tenant.
+   *
+   * **Public because this is the scheduler's entry point**, and the entry point
+   * is what has to be tested. The Day 4 finding was that a sweep tested only
+   * through its inner helpers passed while doing nothing at all — the outer
+   * function had no tenant scope, so RLS matched no rows and it reported
+   * success. Every repeatable job now exposes the function the scheduler calls
+   * (CLAUDE.md).
+   */
+  async sweepSlaTimers(): Promise<{ fired: number }> {
+    let fired = 0;
+
+    // A scope per tenant, then an ordinary query. Reading across tenants
+    // first returned nothing — RLS matches no rows outside a scope — which
+    // is why no SLA breach ever fired before this was fixed.
+    for (const tenantId of this.tenants.all()) {
+      await runAsSystem(tenantId, 'lead.slaSweep', newId(), async () => {
+        const due = await this.sla.dueTimers();
+
+        for (const timer of due) {
+          await this.db.transaction('lead.slaFire', async (tx) => {
+            // `markFired` is the idempotency guard: a timer already fired
+            // or cancelled returns false and nothing else happens. That is
+            // what makes the catch-up after downtime safe.
+            const claimed = await this.sla.markFired(tx, timer.id);
+            if (!claimed) return;
+            // Counted on the claim, not on the breach: a 50% warning is a
+            // timer that fired too, and a sweep reporting zero because every
+            // due timer was a warning would read as "nothing happened".
+            fired += 1;
+
+            if (timer.kind === 'warning') {
+              // 50% elapsed. No state change on the lead — this is purely
+              // a nudge, and marking anything would make the breach timer
+              // think it had been handled.
+              await publish(tx, {
+                type: DomainEventType.SlaBreached,
+                aggregateType: 'lead',
+                aggregateId: timer.leadId,
+                payload: { leadId: timer.leadId, kind: 'warning' },
+              });
+              return;
+            }
+
+            const breached = await this.sla.recordBreach(tx, timer.leadId);
+            if (!breached) return;
+
+            await this.audit.write(tx, {
+              action: 'update',
+              objectType: 'lead',
+              objectId: timer.leadId,
+              after: { slaBreachedAt: new Date().toISOString() },
+            });
+
+            // The notification module (FR-13) consumes this and escalates
+            // to the owner's manager. Published now even though nothing
+            // listens yet, because the producer must not change when a
+            // subscriber appears (ADR-03).
+            await publish(tx, {
+              type: DomainEventType.SlaBreached,
+              aggregateType: 'lead',
+              aggregateId: timer.leadId,
+              payload: { leadId: timer.leadId, kind: 'breach' },
+            });
+          });
+        }
+      });
+    }
+
+    return { fired };
   }
 
   /**
@@ -183,40 +199,49 @@ export class LeadJobs {
   private startNurtureWorker(): void {
     const worker = new Worker(
       NURTURE_QUEUE,
-      async () => {
-        let reopened = 0;
-
-        // A scope per tenant, then an ordinary query. The cross-tenant read
-        // this replaced saw nothing: RLS matches no rows outside a scope, so no
-        // nurtured lead has ever reopened on its date.
-        for (const tenantId of this.tenants.all()) {
-          await runAsSystem(tenantId, 'lead.nurtureReopen', newId(), async () => {
-            const due = await this.db.read('lead.nurtureDue', async ({ client }) =>
-              client.query<{ id: string }>(
-                `SELECT id FROM lead
-                  WHERE status = 'nurture'
-                    AND nurture_until <= current_date
-                    AND deleted_at IS NULL
-                  LIMIT 1000`,
-              ),
-            );
-
-            for (const row of due.rows) {
-              // Through the service, so the transition is validated by the same
-              // state machine a human edit goes through — and so the audit
-              // entry and the LeadStatusChanged event are written the same way.
-              await this.leads.changeStatus(row.id, 'new');
-              reopened += 1;
-            }
-          });
-        }
-
-        return { reopened };
-      },
+      async () => this.reopenNurturedLeads(),
       { connection: this.redis.duplicate(), concurrency: 1 },
     );
 
     this.workers.push(worker);
+  }
+
+  /**
+   * Reopens every nurtured lead whose revisit date has arrived, across every
+   * tenant (FR-02.6).
+   *
+   * Public for the same reason `sweepSlaTimers` is: the scheduler's entry point
+   * is the thing that has to be tested (CLAUDE.md).
+   */
+  async reopenNurturedLeads(): Promise<{ reopened: number }> {
+    let reopened = 0;
+
+    // A scope per tenant, then an ordinary query. The cross-tenant read this
+    // replaced saw nothing: RLS matches no rows outside a scope, so no
+    // nurtured lead ever reopened on its date.
+    for (const tenantId of this.tenants.all()) {
+      await runAsSystem(tenantId, 'lead.nurtureReopen', newId(), async () => {
+        const due = await this.db.read('lead.nurtureDue', async ({ client }) =>
+          client.query<{ id: string }>(
+            `SELECT id FROM lead
+              WHERE status = 'nurture'
+                AND nurture_until <= current_date
+                AND deleted_at IS NULL
+              LIMIT 1000`,
+          ),
+        );
+
+        for (const row of due.rows) {
+          // Through the service, so the transition is validated by the same
+          // state machine a human edit goes through — and so the audit entry
+          // and the LeadStatusChanged event are written the same way.
+          await this.leads.changeStatus(row.id, 'new');
+          reopened += 1;
+        }
+      });
+    }
+
+    return { reopened };
   }
 
   /**

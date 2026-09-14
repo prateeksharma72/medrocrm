@@ -230,6 +230,8 @@ pnpm --filter @medro/server test:integration   # real Postgres + Redis (Testcont
 pnpm --filter @medro/server lint               # includes module-boundary check
 ```
 
+**Every scheduled job is tested through its OUTER entry point, against two tenants.** The function BullMQ calls — not an inner helper — invoked with no ambient tenant scope, asserting work happened in *both* seeded tenants (`test/scheduled-jobs.integration.test.ts`). Two, because with one tenant a job that iterates `TenantDirectory` is indistinguishable from one that silently only ever looks at the first. This convention exists because every sweep in the system was once inert and every one had passing tests: each test called an inner helper from inside a scope it had opened itself, so the missing scope in the caller was invisible. Partition maintenance is the one documented exception — it is DDL on shared tables and genuinely has no tenant — and is still driven through its entry point, because that is where the wrong database role shows up.
+
 The integration suite needs a Docker daemon. Without one it **skips with a message** locally, so the unit run still gives signal — but it is a **hard failure in CI** (`CI=true`), because a green build that quietly ran none of the tenancy or idempotency tests looks like proof and is not.
 
 Migrations are hand-finished SQL, applied by `src/bootstrap/migrate.ts` in filename order and checksummed. A shipped migration is immutable: editing one is refused at startup, because blue-green means two app versions share a database. Fix forward with a new file.
