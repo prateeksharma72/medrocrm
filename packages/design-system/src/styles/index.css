@@ -1,0 +1,75 @@
+/*
+ * @medro/design-system stylesheet: fonts, tokens, base layer.
+ * Consumers import this once; Tailwind utilities come from the consumer's own
+ * build with this package's preset.
+ */
+@import '@fontsource-variable/inter/index.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import './tokens.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --row-height: var(--density-comfortable-row);
+    --control-height: var(--density-comfortable-control);
+    color-scheme: light;
+  }
+
+  [data-density='compact'] {
+    --row-height: var(--density-compact-row);
+    --control-height: var(--density-compact-control);
+  }
+
+  [data-theme='dark'] {
+    color-scheme: dark;
+  }
+
+  html {
+    font-family: var(--font-family-sans);
+    font-size: var(--font-size-base);
+    line-height: var(--font-line-height-normal);
+    color: var(--color-text-primary);
+    background: var(--color-bg-canvas);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    /* Inter's contextual alternates and the single-storey 'a' read calmer at 13px. */
+    font-feature-settings: 'cv11', 'ss01';
+  }
+
+  h1, h2, h3 {
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: var(--font-tracking-heading);
+    line-height: var(--font-line-height-tight);
+  }
+
+  :focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-border-focus);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  ::selection {
+    background: var(--color-brand-100);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer utilities {
+  /* Every number in the product uses tabular figures so columns align. */
+  .tabular { font-variant-numeric: tabular-nums; }
+  .text-balance { text-wrap: balance; }
+  .skeleton-shimmer {
+    background: linear-gradient(90deg, var(--color-bg-inset) 0, var(--color-bg-subtle) 40%, var(--color-bg-inset) 80%);
+    background-size: 800px 100%;
+  }
+}

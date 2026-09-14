@@ -1,0 +1,34 @@
+{
+  "status": {
+    "lead": {
+      "new": { "bg": { "$type": "color", "$value": "{color.semantic.info.bg}" }, "fg": { "$type": "color", "$value": "{color.semantic.info.fg}" } },
+      "contacted": { "bg": { "$type": "color", "$value": "{color.semantic.neutral.bg}" }, "fg": { "$type": "color", "$value": "{color.semantic.neutral.fg}" } },
+      "working": { "bg": { "$type": "color", "$value": "{color.semantic.violet.bg}" }, "fg": { "$type": "color", "$value": "{color.semantic.violet.fg}" } },
+      "qualified": { "bg": { "$type": "color", "$value": "{color.semantic.success.bg}" }, "fg": { "$type": "color", "$value": "{color.semantic.success.fg}" } },
+      "converted": { "bg": { "$type": "color", "$value": "{color.semantic.teal.bg}" }, "fg": { "$type": "color", "$value": "{color.semantic.teal.fg}" } },
+      "unqualified": { "bg": { "$type": "color", "$value": "{color.semantic.danger.bg}" }, "fg": { "$type": "color", "$value": "{color.semantic.danger.fg}" } },
+      "nurture": { "bg": { "$type": "color", "$value": "{color.semantic.warning.bg}" }, "fg": { "$type": "color", "$value": "{color.semantic.warning.fg}" } }
+    },
+    "deal": {
+      "open": { "bg": { "$type": "color", "$value": "{color.semantic.info.bg}" }, "fg": { "$type": "color", "$value": "{color.semantic.info.fg}" } },
+      "won": { "bg": { "$type": "color", "$value": "{color.semantic.success.bg}" }, "fg": { "$type": "color", "$value": "{color.semantic.success.fg}" } },
+      "lost": { "bg": { "$type": "color", "$value": "{color.semantic.danger.bg}" }, "fg": { "$type": "color", "$value": "{color.semantic.danger.fg}" } }
+    },
+    "sla": {
+      "ok": { "bg": { "$type": "color", "$value": "{color.semantic.success.bg}" }, "fg": { "$type": "color", "$value": "{color.semantic.success.fg}" } },
+      "warn": { "bg": { "$type": "color", "$value": "{color.semantic.warning.bg}" }, "fg": { "$type": "color", "$value": "{color.semantic.warning.fg}" } },
+      "breached": { "bg": { "$type": "color", "$value": "{color.semantic.danger.bg}" }, "fg": { "$type": "color", "$value": "{color.semantic.danger.fg}" } }
+    },
+    "risk": {
+      "low": { "bg": { "$type": "color", "$value": "{color.semantic.success.bg}" }, "fg": { "$type": "color", "$value": "{color.semantic.success.fg}" } },
+      "med": { "bg": { "$type": "color", "$value": "{color.semantic.warning.bg}" }, "fg": { "$type": "color", "$value": "{color.semantic.warning.fg}" } },
+      "high": { "bg": { "$type": "color", "$value": "{color.semantic.danger.bg}" }, "fg": { "$type": "color", "$value": "{color.semantic.danger.fg}" } }
+    },
+    "forecast": {
+      "pipeline": { "$type": "color", "$value": "{color.semantic.neutral.base}" },
+      "best_case": { "$type": "color", "$value": "{color.semantic.info.base}" },
+      "commit": { "$type": "color", "$value": "{color.semantic.success.base}" },
+      "omitted": { "$type": "color", "$value": "{color.border.strong}" }
+    }
+  }
+}

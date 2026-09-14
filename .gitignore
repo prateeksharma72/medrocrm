@@ -13,3 +13,9 @@ coverage/
 .env
 .env.*
 !.env.example
+
+# Frontend build and test artefacts
+storybook-static/
+playwright-report/
+test-results/
+web/dist/

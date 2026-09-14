@@ -38,9 +38,73 @@ Last updated: 2026-09-14 — end of "Day 5: quotes and approval, reporting, sear
 | **OpenAPI + `packages/api-client`** | **Done** — generated, committed, smoke-tested |
 | Web SPA | Empty scaffold |
 
-**Tests: 204 unit + 474 integration + 5 api-client.** The performance tests
-(50k leads, 20k open deals, 500k activities, 20k deals + 20k leads for
-dashboards, 50k leads for search) are part of the integration run.
+**Tests: 204 unit + 474 integration + 5 api-client. Final Day 5 run: 472 passed,
+2 failed.** Both failures are performance budgets measured while the whole
+suite competes for the same CPU: FR-12.1 search p95 (1,065 ms against 500 ms)
+and FR-09.1 dashboards (4.5 s against 3 s). Both pass run on their own; neither
+is proven under contention. The performance tests (50k leads, 20k open deals,
+500k activities, 20k deals + 20k leads for dashboards, 50k leads for search) are
+part of the integration run.
+
+---
+
+## Frontend build (web + design system)
+
+Built feature by feature; each row closes with typecheck + lint + its Playwright
+pass green and a commit.
+
+**RESUME AT: feature 2 — app shell, auth and plumbing.**
+
+| # | Feature | State |
+|---|---|---|
+| 1 | Design system: tokens, primitives, composites, Storybook | **Done** |
+| 2 | App shell, auth, API plumbing, FieldRenderer | Not started |
+| 3 | Leads | Not started |
+| 4 | Deals (Kanban, record, forecast) | Not started |
+| 5 | Accounts & Contacts | Not started |
+| 6 | Activities & Tasks | Not started |
+| 7 | Quotes | Not started |
+| 8 | Dashboards & Reports | Not started |
+| 9 | Notifications | Not started |
+| 10 | Search | Not started |
+| 11 | Settings (admin console) | Not started |
+| 12 | Mobile pass | Not started |
+| 13 | E2E golden flows + polish | Not started |
+
+### Feature 1 — `packages/design-system`
+
+- **Tokens** (TAD 4.2) in W3C JSON, built by Style Dictionary into
+  `src/styles/tokens.css` (light on `:root` with references kept, dark on
+  `[data-theme="dark"]`) and `src/generated/tokens.ts` for charts. The Tailwind
+  preset replaces Tailwind's colour, spacing, type, radius, shadow and z-index
+  scales with token variables, so a utility outside the tokens does not exist.
+  Surfaces `#FAFAFA` / `#FFFFFF` / `#E5E7EB`, navy only for actions, soft status
+  pills aliased by reference so the dark theme follows automatically, a 12-step
+  colour-blind-safe chart palette, density (44/36 row, 36/32 control).
+- **Primitives:** Button, IconButton, Link, Input, Textarea, Select, Combobox
+  (async search, create-new), MultiSelect, Checkbox, Radio, Switch, Badge,
+  StatusPill (label always rendered — never colour alone), Avatar, AvatarStack,
+  Tooltip, Popover, Icon (Lucide, 1.75 stroke), Spinner, Skeleton, Kbd, Divider.
+- **Composites:** FormField (wires id, describedby, invalid), Card, Tabs,
+  Dialog, Drawer, Toast (with action), EmptyState, ErrorState (retry + request
+  ref), Stepper, Breadcrumb, cursor Pagination, Menu, DatePicker and
+  DateRangePicker (IANA zone aware), CurrencyInput, PhoneInput (E.164),
+  TagInput, FileDropzone, **DataTable** (TanStack Table + virtualiser, resize by
+  pointer and arrow keys, drag reorder, pin, inline edit with optimistic
+  override, row selection, bulk bar, J/K/Enter/X/Esc, ARIA grid),
+  **FilterBar** (chips that round-trip the API filter DSL exactly; incomplete
+  chips stay local drafts because the server rejects valueless clauses),
+  **CommandPalette** (cmdk, Ctrl+K), **RichTextEditor** (TipTap, @mentions).
+- **Lint:** jsx-a11y, react-hooks, and a rule that fails on a raw hex colour or px
+  value in component code.
+
+**Proven by:** `vitest` renders every story and runs axe (15/15); Playwright
+loads every built story in Chromium in **both themes** and runs axe with colour
+contrast enabled (29/29). That pass caught a real failure — muted text on the
+subtle background was 4.35:1 — fixed at the token (`text.muted` `#5F6773`).
+
+**Deviation from the TAD, on the brief's instruction:** body text is 13px in
+tables and 14px in forms, and the dark theme ships now rather than in Phase 2.
 
 ---
 
