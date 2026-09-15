@@ -853,6 +853,23 @@ export const en = {
   'notifications.event.quoteApproved': 'Your quote is approved',
   'notifications.event.quoteRejected': 'Your quote is rejected',
   'user.notificationPreferences': 'Notification preferences',
+
+  'palette.group.search': 'Search',
+  'search.title': 'Search',
+  'search.label': 'Search records',
+  'search.placeholder': 'Name, company, email or note text',
+  'search.filter': 'Record type',
+  'search.type.all': 'All',
+  'search.type.lead': 'Leads',
+  'search.type.contact': 'Contacts',
+  'search.type.account': 'Accounts',
+  'search.type.opportunity': 'Deals',
+  'search.type.note': 'Notes',
+  'search.minLength': 'Type at least two characters.',
+  'search.count': '{count} shown',
+  'search.empty.title': 'No matches',
+  'search.empty.body': 'Only records you can open are searched. Try fewer or different words.',
+  'search.seeAll': 'See all results for “{q}”',
 } as const;
 
 export type MessageKey = keyof typeof en;

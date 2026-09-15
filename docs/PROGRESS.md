@@ -53,7 +53,7 @@ part of the integration run.
 Built feature by feature; each row closes with typecheck + lint + its Playwright
 pass green and a commit.
 
-**RESUME AT: feature 10 — Search.**
+**RESUME AT: feature 11 — Settings (admin console).**
 
 | # | Feature | State |
 |---|---|---|
@@ -66,10 +66,23 @@ pass green and a commit.
 | 7 | Quotes | **Done** |
 | 8 | Dashboards & Reports | **Done** |
 | 9 | Notifications | **Done** |
-| 10 | Search | Not started |
+| 10 | Search | **Done** |
 | 11 | Settings (admin console) | Not started |
 | 12 | Mobile pass | Not started |
 | 13 | E2E golden flows + polish | Not started |
+
+### Feature 10 — Search (`web/src/features/search`)
+
+- **Typeahead (FR-12.1):** Ctrl+K or "/" opens the command palette; from two
+  characters it asks the server for up to five leads, contacts, accounts, deals
+  and notes, grouped by type beside the navigation commands. A hit opens its
+  record (a note opens the record it hangs off); "See all results" opens the
+  results page.
+- **Results page:** `/search?q=&type=` groups up to twenty matches per type with
+  a type filter; the query and filter are both in the URL. Results are only what
+  the server's ACL allows, so nothing is hidden client-side.
+- A shared `useDebounced` hook lives in `web/src/shared/hooks`.
+- Covered by `web/e2e/search.spec.ts` (3 flows, including axe in light and dark).
 
 ### Feature 9 — Notifications (`web/src/features/notifications`)
 

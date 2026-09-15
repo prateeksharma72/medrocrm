@@ -20,6 +20,7 @@ import { ReportsPage } from '../features/reports/pages/ReportsPage';
 import { preferencesQuery } from '../features/notifications/api';
 import { NotificationPreferencesPage } from '../features/notifications/pages/NotificationPreferencesPage';
 import { NotificationsPage } from '../features/notifications/pages/NotificationsPage';
+import { SearchPage } from '../features/search/pages/SearchPage';
 import { LeadRecordPage } from '../features/leads/pages/LeadRecordPage';
 import { LeadsListPage } from '../features/leads/pages/LeadsListPage';
 import { meQuery } from '../shared/auth/me';
@@ -121,6 +122,22 @@ export const sessionsRoute = createRoute({
   loader: ({ context }) => context.queryClient.ensureQueryData(sessionsQuery),
   component: SessionsPage,
   staticData: { title: 'sessions.title' },
+});
+
+// --- search (FR-12.1) ------------------------------------------------------------
+
+export const searchRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/search',
+  validateSearch: (search) =>
+    z
+      .object({
+        q: z.string().max(200).optional().catch(undefined),
+        type: z.enum(['lead', 'contact', 'account', 'opportunity', 'note']).optional().catch(undefined),
+      })
+      .parse(search),
+  component: SearchPage,
+  staticData: { title: 'search.title' },
 });
 
 // --- notifications (FR-13.1) -----------------------------------------------------
@@ -312,6 +329,7 @@ export const routeTree = rootRoute.addChildren([
     sessionsRoute,
     notificationsRoute,
     notificationPreferencesRoute,
+    searchRoute,
     leadsRoute,
     leadRecordRoute,
     dealsRoute,

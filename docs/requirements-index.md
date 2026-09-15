@@ -314,6 +314,8 @@ Per-system delivery (FRD FR-10 table):
 
 ## FR-12 Search, Import/Export and Data Management
 
+**Web (feature 10).** Global search is built on `GET /search`: typeahead in the command palette (Ctrl+K or "/") and a grouped results page at `/search?q=&type=`, in `web/src/features/search`, covered by `web/e2e/search.spec.ts` (3 flows).
+
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
 | FR-12.1 | Global search across all objects with typeahead and filters, under 500 ms at 1M records | P0 | WIP |

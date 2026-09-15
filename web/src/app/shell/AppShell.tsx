@@ -1,9 +1,11 @@
 import { CommandPalette, IconButton, Kbd, Tooltip, cn, useCommandPaletteShortcut, type CommandItem } from '@medro/design-system';
-import { useQueryClient } from '@tanstack/react-query';
-import { Link, Outlet, useMatches, useNavigate, useRouterState } from '@tanstack/react-router';
-import { LogOut, MonitorSmartphone, Moon, PanelLeftClose, PanelLeftOpen, Rows3, Search } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, Outlet, useMatches, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
+import { ArrowRight, LogOut, MonitorSmartphone, Moon, PanelLeftClose, PanelLeftOpen, Rows3, Search } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { MIN_QUERY, SEARCH_TYPES, SEARCH_TYPE_ICON, SEARCH_TYPE_LABEL, hitHref, searchQuery } from '../../features/search/api';
 import { useMe } from '../../shared/auth/me';
+import { useDebounced } from '../../shared/hooks/useDebounced';
 import { useT } from '../../shared/i18n/useT';
 import { usePreferences } from '../../shared/ui/preferences';
 import { NAV_FOOTER, NAV_ITEMS, visibleNav, type NavItem } from './nav';
@@ -48,6 +50,45 @@ export function AppShell() {
   }, []);
 
   const go = useCallback((to: string) => void navigate({ to }), [navigate]);
+
+  // FR-12.1: typeahead. The palette's own filter runs over these too, so each
+  // hit carries the query as a keyword — a trigram match must not be hidden.
+  const router = useRouter();
+  const [paletteQuery, setPaletteQuery] = useState('');
+  const typed = useDebounced(paletteQuery.trim(), 200);
+  const typeahead = useQuery({ ...searchQuery(typed, { limit: 5 }), enabled: paletteOpen && typed.length >= MIN_QUERY });
+
+  const searchResults = useMemo<CommandItem[]>(() => {
+    if (typed.length < MIN_QUERY || paletteQuery.trim().length < MIN_QUERY) return [];
+    const hits = SEARCH_TYPES.flatMap((type) =>
+      (typeahead.data?.[type] ?? []).flatMap((hit) => {
+        const href = hitHref(hit);
+        if (!href) return [];
+        return [
+          {
+            id: `search-${hit.type}-${hit.id}`,
+            group: t(SEARCH_TYPE_LABEL[type]),
+            label: hit.title || hit.subtitle || hit.id,
+            ...(hit.subtitle && hit.title ? { hint: hit.subtitle } : {}),
+            icon: SEARCH_TYPE_ICON[type],
+            keywords: [paletteQuery, typed],
+            onSelect: () => void router.navigate({ href }),
+          } satisfies CommandItem,
+        ];
+      }),
+    );
+    return [
+      ...hits,
+      {
+        id: 'search-all',
+        group: t('palette.group.search'),
+        label: t('search.seeAll', { q: typed }),
+        icon: ArrowRight,
+        keywords: [paletteQuery, typed],
+        onSelect: () => void navigate({ to: '/search', search: { q: typed } }),
+      },
+    ];
+  }, [typed, paletteQuery, typeahead.data, t, router, navigate]);
 
   const commands = useMemo<CommandItem[]>(
     () => [
@@ -151,7 +192,18 @@ export function AppShell() {
         </main>
       </div>
 
-      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} items={commands} placeholder={t('palette.placeholder')} />
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={(open) => {
+          setPaletteOpen(open);
+          if (!open) setPaletteQuery('');
+        }}
+        items={commands}
+        results={searchResults}
+        onQueryChange={setPaletteQuery}
+        searching={typeahead.isFetching}
+        placeholder={t('palette.placeholder')}
+      />
     </div>
   );
 }
