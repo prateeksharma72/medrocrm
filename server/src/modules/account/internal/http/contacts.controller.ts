@@ -135,6 +135,13 @@ export class ContactsController {
     }
   }
 
+  /** The contacts on a deal, for the deal record's roles card (FR-04.9 / FR-03.2). */
+  @Get('roles/:opportunityId')
+  @RequirePermission('contact.read')
+  async rolesFor(@Param('opportunityId') opportunityId: string) {
+    return this.contacts.contactRolesFor(opportunityId);
+  }
+
   /** FR-04.9 / FR-03.2: the contacts on a deal and their roles. */
   @Post('roles')
   @RequirePermission('contact.write')

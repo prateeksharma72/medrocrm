@@ -1943,6 +1943,30 @@
         ]
       }
     },
+    "/api/v1/contacts/roles/{opportunityId}": {
+      "get": {
+        "operationId": "ContactsController_rolesFor",
+        "parameters": [
+          {
+            "name": "opportunityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Contacts"
+        ]
+      }
+    },
     "/api/v1/contacts/roles": {
       "post": {
         "operationId": "ContactsController_setRoles",

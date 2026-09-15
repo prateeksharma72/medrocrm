@@ -53,14 +53,14 @@ part of the integration run.
 Built feature by feature; each row closes with typecheck + lint + its Playwright
 pass green and a commit.
 
-**RESUME AT: feature 4 — Deals (Kanban, record, forecast).**
+**RESUME AT: feature 5 — Accounts & Contacts.**
 
 | # | Feature | State |
 |---|---|---|
 | 1 | Design system: tokens, primitives, composites, Storybook | **Done** |
 | 2 | App shell, auth, API plumbing, FieldRenderer | **Done** |
 | 3 | Leads | **Done** |
-| 4 | Deals (Kanban, record, forecast) | Not started |
+| 4 | Deals (Kanban, record, forecast) | **Done** |
 | 5 | Accounts & Contacts | Not started |
 | 6 | Activities & Tasks | Not started |
 | 7 | Quotes | Not started |
@@ -70,6 +70,47 @@ pass green and a commit.
 | 11 | Settings (admin console) | Not started |
 | 12 | Mobile pass | Not started |
 | 13 | E2E golden flows + polish | Not started |
+
+### Feature 4 — Deals (`web/src/features/deals`)
+
+- **Board (FR-04.3):** one pipeline at a time, a column per stage with count,
+  total and weighted total, cards carrying amount, forecast dot, probability,
+  close date, owner and a stale badge. Pipeline, view, owner filter and sort all
+  live in the URL. Dragging is the fast path, never the only one — each card has
+  a drag handle *and* a "Move to" menu, so the board works from the keyboard.
+- **Gated moves (FR-04.1, FR-04.5):** a refused move comes back as `moved:
+  false` with every blocker, which opens one dialog that collects all of them —
+  amount, close date, PO number, loss reason, competitor and the stage's exit
+  checklist. Close Won and Close Lost are that same dialog rather than two
+  special cases, so the UI cannot drift from the stage rules. The move is
+  optimistic on the board and rolls back when it is refused.
+- **List and stale (FR-04.4):** the same deals as a dense table with server-side
+  sort, and a Stale view of deals that passed their stage's stagnation window
+  with no activity, oldest silence first.
+- **Record:** inline name and amount, stage stepper, forecast category, close
+  date, owner; tabs for Overview, Line items, Timeline, Quotes, Tasks and
+  History; right rail with the account, contact roles, next step, handoff
+  summary once won, and stage history with hours per stage.
+- **Line items (FR-04.8):** add from the price book or free text, remove, with
+  the deal total following from them. The manual amount locks once line items
+  drive it — the line items themselves stay editable.
+- **Forecast (FR-04.6, FR-09.5):** commit / best case / pipeline stacked by
+  period with the weighted figure beside them, monthly or quarterly, optionally
+  grouped by owner, plus quota attainment bars. Recharts on the tokenised
+  palette, no gridlines heavier than the grid token.
+- **Backend addition:** `GET /contacts/roles/:opportunityId` — the roles card
+  needs to read what `POST /contacts/roles` writes.
+- **Accessibility fix this feature exposed:** dnd-kit's draggable attributes put
+  `role="button"` on the whole card, wrapping the deal link and the actions menu
+  — axe's nested-interactive failure. The listeners now live on a dedicated drag
+  handle, so the card is an article again.
+- **Verification:** web `tsc` and `eslint` clean, server `tsc` clean. Playwright
+  `web/e2e/deals.spec.ts` **7/7** against the real stack: the board with counts
+  and totals, a blocked move listing every missing item and then closing won, a
+  close-lost gated on reason and competitor, inline amount and forecast category
+  with line items adding to the deal total, the stale view, the forecast with
+  granularity and by-owner, and axe WCAG AA on the board and a record in light
+  and dark.
 
 ### Feature 3 — Leads (`web/src/features/leads`)
 

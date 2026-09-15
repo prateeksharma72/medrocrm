@@ -1,6 +1,10 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, createRoute, createRouter, Outlet, redirect } from '@tanstack/react-router';
 import { z } from 'zod';
+import { dealQuery, pipelinesWithStagesQuery } from '../features/deals/api';
+import { DEAL_TABS, DealRecordPage } from '../features/deals/pages/DealRecordPage';
+import { DealsPage } from '../features/deals/pages/DealsPage';
+import { ForecastPage } from '../features/deals/pages/ForecastPage';
 import { LEAD_TABS, leadQuery, leadViewsQuery } from '../features/leads/api';
 import { LeadRecordPage } from '../features/leads/pages/LeadRecordPage';
 import { LeadsListPage } from '../features/leads/pages/LeadsListPage';
@@ -110,6 +114,50 @@ export const leadRecordRoute = createRoute({
   staticData: { title: 'nav.leads' },
 });
 
+// --- deals (FR-04) -------------------------------------------------------------
+
+const dealsSearch = z.object({
+  pipeline: z.string().max(60).optional().catch(undefined),
+  view: z.enum(['board', 'list', 'stale']).optional().catch(undefined),
+  owner: z.string().uuid().optional().catch(undefined),
+  status: z.enum(['open', 'won', 'lost']).optional().catch(undefined),
+  sort: z.string().max(120).optional().catch(undefined),
+  minAmount: z.coerce.number().nonnegative().optional().catch(undefined),
+});
+
+export const dealsRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/deals',
+  validateSearch: (search) => dealsSearch.parse(search),
+  loader: ({ context }) => context.queryClient.ensureQueryData(pipelinesWithStagesQuery),
+  component: DealsPage,
+  staticData: { title: 'nav.deals' },
+});
+
+export const dealRecordRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/deals/$dealId',
+  validateSearch: (search) => z.object({ tab: z.enum(DEAL_TABS).optional().catch(undefined) }).parse(search),
+  loader: ({ context, params }) => context.queryClient.ensureQueryData(dealQuery(params.dealId)),
+  component: DealRecordPage,
+  staticData: { title: 'nav.deals' },
+});
+
+export const forecastRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/forecast',
+  validateSearch: (search) =>
+    z
+      .object({
+        granularity: z.enum(['month', 'quarter']).optional().catch(undefined),
+        pipeline: z.string().max(60).optional().catch(undefined),
+        groupBy: z.enum(['owner']).optional().catch(undefined),
+      })
+      .parse(search),
+  component: ForecastPage,
+  staticData: { title: 'nav.forecast' },
+});
+
 declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     title?: MessageKey;
@@ -121,7 +169,7 @@ declare module '@tanstack/react-router' {
 
 export const routeTree = rootRoute.addChildren([
   authLayout.addChildren([loginRoute, acceptInviteRoute]),
-  appLayout.addChildren([homeRoute, sessionsRoute, leadsRoute, leadRecordRoute]),
+  appLayout.addChildren([homeRoute, sessionsRoute, leadsRoute, leadRecordRoute, dealsRoute, dealRecordRoute, forecastRoute]),
 ]);
 
 export function createAppRouter(queryClient: QueryClient) {

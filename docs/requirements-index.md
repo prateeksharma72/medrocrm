@@ -168,6 +168,8 @@ port. `activity` (FR-05.4) binds that port on Day 4; until it does the requested
 set is recorded on the summary, so nothing is lost and no task rows are
 fabricated.
 
+**Web (feature 4).** The Kanban board, deal list, stale view, deal record and forecast are built on these routes: `web/src/features/deals`, covered by `web/e2e/deals.spec.ts` (7 flows). A refused stage move drives one exit-criteria dialog that collects every blocker, which is also how Close Won and Close Lost are gated. `GET /contacts/roles/:opportunityId` was added so the roles card can read what the roles write route stores.
+
 ## FR-05 Activities, Tasks and Calendar
 
 | ID | Requirement | Priority | Status |
