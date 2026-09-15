@@ -21,6 +21,12 @@ import { preferencesQuery } from '../features/notifications/api';
 import { NotificationPreferencesPage } from '../features/notifications/pages/NotificationPreferencesPage';
 import { NotificationsPage } from '../features/notifications/pages/NotificationsPage';
 import { SearchPage } from '../features/search/pages/SearchPage';
+import { SettingsFrame } from '../features/settings/components/SettingsFrame';
+import { AuditPage } from '../features/settings/pages/AuditPage';
+import { FieldsPage } from '../features/settings/pages/FieldsPage';
+import { ImportPage } from '../features/settings/pages/ImportPage';
+import { PipelinesPage } from '../features/settings/pages/PipelinesPage';
+import { UsersPage } from '../features/settings/pages/UsersPage';
 import { LeadRecordPage } from '../features/leads/pages/LeadRecordPage';
 import { LeadsListPage } from '../features/leads/pages/LeadsListPage';
 import { meQuery } from '../shared/auth/me';
@@ -116,12 +122,84 @@ export const reportsRoute = createRoute({
   staticData: { title: 'nav.reports' },
 });
 
+// --- settings (FR-01.4, FR-01.6, FR-04.1, FR-12.2, FR-12.4, FR-14.1) ----------------
+
+/** A settings page inside the console frame, refused politely without its capability. */
+function inSettings(Page: () => JSX.Element, requires?: string) {
+  return function SettingsRoute() {
+    return (
+      <SettingsFrame requires={requires}>
+        <Page />
+      </SettingsFrame>
+    );
+  };
+}
+
+export const settingsIndexRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/settings',
+  beforeLoad: () => {
+    throw redirect({ to: '/settings/sessions' });
+  },
+});
+
 export const sessionsRoute = createRoute({
   getParentRoute: () => appLayout,
   path: '/settings/sessions',
   loader: ({ context }) => context.queryClient.ensureQueryData(sessionsQuery),
-  component: SessionsPage,
+  component: inSettings(SessionsPage),
   staticData: { title: 'sessions.title' },
+});
+
+export const usersSettingsRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/settings/users',
+  component: inSettings(UsersPage, 'user.manage'),
+  staticData: { title: 'settings.nav.users' },
+});
+
+export const pipelinesSettingsRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/settings/pipelines',
+  validateSearch: (search) => z.object({ pipeline: z.string().max(60).optional().catch(undefined) }).parse(search),
+  component: inSettings(PipelinesPage, 'pipeline.configure'),
+  staticData: { title: 'settings.nav.pipelines' },
+});
+
+export const fieldsSettingsRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/settings/fields',
+  validateSearch: (search) =>
+    z
+      .object({
+        object: z.enum(['lead', 'contact', 'account', 'opportunity']).optional().catch(undefined),
+        picklist: z.string().max(60).optional().catch(undefined),
+      })
+      .parse(search),
+  component: inSettings(FieldsPage, 'field.configure'),
+  staticData: { title: 'settings.nav.fields' },
+});
+
+export const importSettingsRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/settings/import',
+  component: inSettings(ImportPage, 'import.run'),
+  staticData: { title: 'settings.nav.import' },
+});
+
+export const auditSettingsRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/settings/audit',
+  validateSearch: (search) =>
+    z
+      .object({
+        action: z.string().max(40).optional().catch(undefined),
+        objectType: z.string().max(60).optional().catch(undefined),
+        actor: z.string().uuid().optional().catch(undefined),
+      })
+      .parse(search),
+  component: inSettings(AuditPage, 'audit.read'),
+  staticData: { title: 'settings.nav.audit' },
 });
 
 // --- search (FR-12.1) ------------------------------------------------------------
@@ -154,7 +232,7 @@ export const notificationPreferencesRoute = createRoute({
   getParentRoute: () => appLayout,
   path: '/settings/notifications',
   loader: ({ context }) => context.queryClient.ensureQueryData(preferencesQuery),
-  component: NotificationPreferencesPage,
+  component: inSettings(NotificationPreferencesPage),
   staticData: { title: 'notifications.preferences.title' },
 });
 
@@ -330,6 +408,12 @@ export const routeTree = rootRoute.addChildren([
     notificationsRoute,
     notificationPreferencesRoute,
     searchRoute,
+    settingsIndexRoute,
+    usersSettingsRoute,
+    pipelinesSettingsRoute,
+    fieldsSettingsRoute,
+    importSettingsRoute,
+    auditSettingsRoute,
     leadsRoute,
     leadRecordRoute,
     dealsRoute,

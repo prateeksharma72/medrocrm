@@ -53,7 +53,7 @@ part of the integration run.
 Built feature by feature; each row closes with typecheck + lint + its Playwright
 pass green and a commit.
 
-**RESUME AT: feature 11 — Settings (admin console).**
+**RESUME AT: feature 12 — Mobile pass.**
 
 | # | Feature | State |
 |---|---|---|
@@ -67,9 +67,34 @@ pass green and a commit.
 | 8 | Dashboards & Reports | **Done** |
 | 9 | Notifications | **Done** |
 | 10 | Search | **Done** |
-| 11 | Settings (admin console) | Not started |
+| 11 | Settings (admin console) | **Done** |
 | 12 | Mobile pass | Not started |
 | 13 | E2E golden flows + polish | Not started |
+
+### Feature 11 — Settings (`web/src/features/settings`)
+
+- **One console:** every `/settings/*` page sits in a frame whose section list
+  is filtered by the capability map; a page opened without its capability says
+  so rather than rendering (FR-01.4). Sessions and notification preferences
+  moved into the same frame.
+- **Users & teams (FR-01.6):** users with role, team, status and last sign-in;
+  invite (the one-time invitation link is shown, since no mail adapter sends
+  it); deactivate requires choosing who inherits the records; create teams.
+- **Pipelines (FR-04.1):** stages per pipeline with probability, stale-after
+  days, exit checklist and required fields; add, edit, and reorder (swapped
+  through a parking position so two stages never share one).
+- **Fields & picklists (FR-12.4, FR-16.1):** custom fields per record type
+  (text, number, currency, date, checkbox, URL), retire with confirmation;
+  picklist values added and retired.
+- **Import (FR-12.2):** upload CSV/XLSX, map columns (server-suggested), set the
+  source, line of business and duplicate strategy, preview against the whole
+  file, run as a job with live progress and counts, download the error file,
+  roll back. The multipart upload is the second non-generated call and lives in
+  `shared/api/upload.ts` beside the attachment PUT.
+- **Audit log (FR-14.1):** filter by action, object type and actor (all in the
+  URL), infinite scroll, and an entry's before and after.
+- Covered by `web/e2e/settings.spec.ts` (7 flows, including a rep's gated view
+  and axe on every page).
 
 ### Feature 10 — Search (`web/src/features/search`)
 

@@ -380,6 +380,8 @@ disagree with the first, and the audit log is the copy with no UPDATE grant.
 
 ## FR-16 Administration
 
+**Web (feature 11).** The settings console is built on the existing admin routes: users and teams (FR-01.6), pipeline stages (FR-04.1), custom fields and picklists (FR-12.4, FR-16.1), CSV/XLSX import with preview and rollback (FR-12.2) and the audit log (FR-14.1), each section gated by the capability map (FR-01.4). `web/src/features/settings`, covered by `web/e2e/settings.spec.ts` (7 flows).
+
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
 | FR-16.1 | Admin console covering users, roles, fields, pipelines, rules, workflows, integrations, branding, audit | P0 | WIP |

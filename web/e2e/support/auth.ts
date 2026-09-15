@@ -19,7 +19,7 @@ export async function apiLogin(email: string, deviceLabel = 'Playwright API'): P
 }
 
 /** Calls the API as a user holding `token`. */
-export async function apiAs<T = unknown>(token: string, method: 'GET' | 'POST' | 'DELETE', path: string, data?: unknown): Promise<{ status: number; body: T }> {
+export async function apiAs<T = unknown>(token: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, data?: unknown): Promise<{ status: number; body: T }> {
   const context = await request.newContext({ baseURL: API_ORIGIN, extraHTTPHeaders: { authorization: `Bearer ${token}` } });
   const response = await context.fetch(path, { method, ...(data === undefined ? {} : { data }) });
   const text = await response.text();
