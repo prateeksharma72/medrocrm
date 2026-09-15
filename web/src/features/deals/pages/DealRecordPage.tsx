@@ -18,7 +18,7 @@ import {
   cn,
 } from '@medro/design-system';
 import { queryOptions, useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { getRouteApi } from '@tanstack/react-router';
+import { getRouteApi, Link } from '@tanstack/react-router';
 import { Check, FileText, Trash2, Users, X } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../../../shared/api/client';
@@ -45,6 +45,7 @@ import {
   type Stage,
 } from '../api';
 import { ApplyPlaybookButton } from '../../activities/components/ApplyPlaybookButton';
+import { NewQuoteButton } from '../../quotes/components/NewQuoteButton';
 import { DealStatusPill, FORECAST_LABEL, StageStepper } from '../components/cells';
 import { ExitCriteriaDialog } from '../components/ExitCriteriaDialog';
 import { useAddLineItem, useMoveStage, useRemoveLineItem, useUpdateDeal } from '../mutations';
@@ -455,21 +456,32 @@ function QuotesTab({ dealId }: { dealId: string }) {
 
   if (!can('quote.read')) return <EmptyState icon={FileText} title={t('deals.quotes.empty')} />;
   if (quotes.isPending) return <Skeleton className="h-24" />;
-  if ((quotes.data ?? []).length === 0) return <EmptyState icon={FileText} title={t('deals.quotes.empty')} />;
 
   return (
-    <ul className="flex flex-col" aria-label={t('deals.record.tabs.quotes')}>
-      {quotes.data!.map((quote) => (
-        <li key={quote.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-b-0">
-          <span className="tabular min-w-0 flex-1 truncate font-mono text-sm text-fg">{quote.number}</span>
-          <Badge tone="neutral">{t('deals.quotes.version', { version: quote.version })}</Badge>
-          <Badge tone={quote.status === 'approved' || quote.status === 'accepted' ? 'success' : quote.status === 'rejected' ? 'danger' : 'info'}>
-            {quote.status.replace(/_/g, ' ')}
-          </Badge>
-          <span className="tabular w-32 text-right text-sm font-medium text-fg">{money(quote.totalAmount, quote.currency)}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-3">
+      <div className="flex justify-end">
+        <NewQuoteButton opportunityId={dealId} />
+      </div>
+
+      {(quotes.data ?? []).length === 0 ? (
+        <EmptyState icon={FileText} title={t('deals.quotes.empty')} />
+      ) : (
+        <ul className="flex flex-col" aria-label={t('deals.record.tabs.quotes')}>
+          {quotes.data!.map((quote) => (
+            <li key={quote.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-b-0">
+              <Link to="/quotes/$quoteId" params={{ quoteId: quote.id }} className="tabular min-w-0 flex-1 truncate font-mono text-sm text-fg-link hover:underline">
+                {quote.number}
+              </Link>
+              <Badge tone="neutral">{t('deals.quotes.version', { version: quote.version })}</Badge>
+              <Badge tone={quote.status === 'approved' || quote.status === 'accepted' ? 'success' : quote.status === 'rejected' ? 'danger' : 'info'}>
+                {quote.status.replace(/_/g, ' ')}
+              </Badge>
+              <span className="tabular w-32 text-right text-sm font-medium text-fg">{money(quote.totalAmount, quote.currency)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

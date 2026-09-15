@@ -12,6 +12,9 @@ import { DEAL_TABS, DealRecordPage } from '../features/deals/pages/DealRecordPag
 import { DealsPage } from '../features/deals/pages/DealsPage';
 import { ForecastPage } from '../features/deals/pages/ForecastPage';
 import { LEAD_TABS, leadQuery, leadViewsQuery } from '../features/leads/api';
+import { quoteQuery } from '../features/quotes/api';
+import { QuoteBuilderPage } from '../features/quotes/pages/QuoteBuilderPage';
+import { QuotesPage } from '../features/quotes/pages/QuotesPage';
 import { LeadRecordPage } from '../features/leads/pages/LeadRecordPage';
 import { LeadsListPage } from '../features/leads/pages/LeadsListPage';
 import { meQuery } from '../shared/auth/me';
@@ -221,6 +224,32 @@ export const tasksRoute = createRoute({
   staticData: { title: 'nav.tasks' },
 });
 
+// --- quotes (FR-07) ------------------------------------------------------------
+
+export const quotesRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/quotes',
+  validateSearch: (search) =>
+    z
+      .object({
+        status: z
+          .enum(['draft', 'pending_approval', 'approved', 'rejected', 'sent', 'accepted', 'declined', 'expired'])
+          .optional()
+          .catch(undefined),
+      })
+      .parse(search),
+  component: QuotesPage,
+  staticData: { title: 'nav.quotes' },
+});
+
+export const quoteRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/quotes/$quoteId',
+  loader: ({ context, params }) => context.queryClient.ensureQueryData(quoteQuery(params.quoteId)),
+  component: QuoteBuilderPage,
+  staticData: { title: 'nav.quotes' },
+});
+
 declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     title?: MessageKey;
@@ -245,6 +274,8 @@ export const routeTree = rootRoute.addChildren([
     contactsRoute,
     contactRecordRoute,
     tasksRoute,
+    quotesRoute,
+    quoteRoute,
   ]),
 ]);
 

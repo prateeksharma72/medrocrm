@@ -27,6 +27,14 @@ import { QuoteService } from '../service/quote.service.js';
 export const priceBookQuerySchema = qs.object({ family: qs.oneOf(['services', 'medroworks']) });
 export const forOpportunityQuerySchema = qs.object({ opportunityId: qs.requiredUuid() });
 
+/** The quotes list: every quote the caller may see, or one deal's when asked. */
+export const quoteListQuerySchema = qs.object({
+  opportunityId: qs.uuid(),
+  status: qs.text(40),
+  limit: qs.limit(),
+  cursor: qs.cursor(),
+});
+
 /**
  * `/api/v1/quotes`, `/api/v1/price-book`, `/api/v1/approvals` — FR-07.
  *
@@ -63,7 +71,9 @@ export class QuotesController {
     @CurrentUser() principal: SecurityPrincipal,
     @Query() query: Record<string, unknown>,
   ) {
-    return this.quotes.forOpportunity(principal, forOpportunityQuerySchema.parse(query).opportunityId);
+    const { opportunityId, status, limit, cursor } = quoteListQuerySchema.parse(query);
+    if (opportunityId) return this.quotes.forOpportunity(principal, opportunityId);
+    return this.quotes.list(principal, { status, limit, cursor });
   }
 
   @Get('quotes/:id')

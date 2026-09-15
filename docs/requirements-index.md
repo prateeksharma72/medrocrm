@@ -219,6 +219,8 @@ calendar sync is on the CUT list.
 
 ## FR-07 Products, Price Book, Quotes and Proposals
 
+**Web (feature 7).** The quote list, approvals queue and quote builder are built on these routes: `web/src/features/quotes`, covered by `web/e2e/quotes.spec.ts` (4 flows). `GET /quotes` without `opportunityId` now returns a keyset-paginated, owner-scoped list for the Quotes page.
+
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
 | FR-07.1 | Price book: services rate cards/packages/retainers + MedroWorks per-employee plans with tiers | P0 | DONE |

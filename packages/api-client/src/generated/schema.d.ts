@@ -5611,8 +5611,11 @@ export interface operations {
     };
     QuotesController_forOpportunity: {
         parameters: {
-            query: {
-                opportunityId: string;
+            query?: {
+                opportunityId?: string;
+                status?: string;
+                limit?: number;
+                cursor?: string;
             };
             header?: never;
             path?: never;

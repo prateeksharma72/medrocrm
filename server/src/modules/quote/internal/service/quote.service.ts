@@ -473,6 +473,58 @@ export class QuoteService {
     return { ...this.present(quote), lines, approvals };
   }
 
+  /**
+   * The quotes this user may see, newest first (FR-07.1).
+   *
+   * Raw SQL like the rest of this module, and keyset paged on
+   * `(created_at, id)` so a page boundary cannot repeat or skip a row. The
+   * scope narrows the rows rather than filtering them afterwards: a rep sees
+   * their own, a manager sees everything (TAD 2.5). A quote carries no team
+   * column, so team scope resolves to own — showing too little, not too much.
+   */
+  async list(
+    principal: SecurityPrincipal,
+    options: { status?: string | undefined; limit?: number | undefined; cursor?: string | undefined } = {},
+  ) {
+    const scope = this.access.requirePermission(principal, 'quote.read');
+    const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
+
+    const where: string[] = ['q.deleted_at IS NULL'];
+    const params: unknown[] = [];
+
+    if (scope !== 'all') {
+      params.push(principal.userId);
+      where.push(`q.owner_id = ${params.length}`);
+    }
+    if (options.status) {
+      params.push(options.status);
+      where.push(`q.status = ${params.length}`);
+    }
+    if (options.cursor) {
+      const [createdAt, id] = options.cursor.split('|');
+      params.push(createdAt, id);
+      where.push(`(q.created_at, q.id) < (${params.length - 1}::timestamptz, ${params.length}::uuid)`);
+    }
+    params.push(limit + 1);
+
+    const result = await this.db.read('quote.list', async ({ client }) =>
+      client.query<QuoteRow>(
+        `SELECT ${QUOTE_COLUMNS} FROM quote q
+          WHERE ${where.join(' AND ')}
+          ORDER BY q.created_at DESC, q.id DESC
+          LIMIT ${params.length}`,
+        params,
+      ),
+    );
+
+    const page = result.rows.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      items: page.map((row) => this.present(row)),
+      nextCursor: result.rows.length > limit && last ? `${new Date(last.created_at).toISOString()}|${last.id}` : null,
+    };
+  }
+
   /** Every quote and version on a deal, newest first. */
   async forOpportunity(principal: SecurityPrincipal, opportunityId: string) {
     this.access.requirePermission(principal, 'quote.read');

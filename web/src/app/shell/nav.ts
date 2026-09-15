@@ -1,4 +1,4 @@
-import { Building2, CheckSquare, Columns3, Contact, Home, Settings, TrendingUp, UserPlus, type LucideIcon } from 'lucide-react';
+import { Building2, CheckSquare, Columns3, Contact, FileText, Home, Settings, TrendingUp, UserPlus, type LucideIcon } from 'lucide-react';
 import type { MessageKey } from '../../shared/i18n/messages';
 
 /**
@@ -25,6 +25,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'accounts', label: 'nav.accounts', icon: Building2, to: '/accounts', anyOf: ['account.read'] },
   { key: 'contacts', label: 'nav.contacts', icon: Contact, to: '/contacts', anyOf: ['contact.read'] },
   { key: 'tasks', label: 'nav.tasks', icon: CheckSquare, to: '/tasks', anyOf: ['task.read'] },
+  { key: 'quotes', label: 'nav.quotes', icon: FileText, to: '/quotes', anyOf: ['quote.read'] },
   { key: 'forecast', label: 'nav.forecast', icon: TrendingUp, to: '/forecast', anyOf: ['report.read'] },
 ];
 

@@ -53,7 +53,7 @@ part of the integration run.
 Built feature by feature; each row closes with typecheck + lint + its Playwright
 pass green and a commit.
 
-**RESUME AT: feature 7 — Quotes.**
+**RESUME AT: feature 8 — Dashboards & Reports.**
 
 | # | Feature | State |
 |---|---|---|
@@ -63,13 +63,30 @@ pass green and a commit.
 | 4 | Deals (Kanban, record, forecast) | **Done** |
 | 5 | Accounts & Contacts | **Done** |
 | 6 | Activities & Tasks | **Done** |
-| 7 | Quotes | Not started |
+| 7 | Quotes | **Done** |
 | 8 | Dashboards & Reports | Not started |
 | 9 | Notifications | Not started |
 | 10 | Search | Not started |
 | 11 | Settings (admin console) | Not started |
 | 12 | Mobile pass | Not started |
 | 13 | E2E golden flows + polish | Not started |
+
+### Feature 7 — Quotes (`web/src/features/quotes`)
+
+- **Quote list (FR-07):** every quote the user may see, filtered by status in
+  the URL. `GET /quotes` without `opportunityId` now lists with keyset
+  pagination, scoped to the owner unless the role reads all.
+- **Builder (FR-07.1, FR-07.2):** started from a deal's Quotes tab; lines pick
+  from the price book or are typed free, the totals preview while typing and the
+  server's figures (with tax) come back on save. Currency, discount, validity,
+  payment terms, notes and terms. Editable only in draft — a sent or approved
+  version is read-only, and the version history sits beside it.
+- **PDF (FR-07.3):** a signed download link once the worker has rendered it.
+- **Approval (FR-07.4):** sending a quote that trips a rule (discount above 15%,
+  services above ₹10L) lands in Pending approval with the reason shown. Approvers
+  see a "Waiting for you" queue on the Quotes page and Approve/Reject on the
+  builder; a rejection cannot be sent without a comment.
+- Covered by `web/e2e/quotes.spec.ts` (4 flows, including axe in light and dark).
 
 ### Feature 6 — Activities & Tasks (`web/src/features/activities`)
 
