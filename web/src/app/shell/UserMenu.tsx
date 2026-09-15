@@ -1,7 +1,7 @@
 import { Avatar, Menu, type MenuItem } from '@medro/design-system';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigate, type UseNavigateResult } from '@tanstack/react-router';
-import { LogOut, MonitorSmartphone } from 'lucide-react';
+import { BellRing, LogOut, MonitorSmartphone } from 'lucide-react';
 import { api } from '../../shared/api/client';
 import { useMe } from '../../shared/auth/me';
 import { tokenStore } from '../../shared/auth/tokens';
@@ -37,6 +37,7 @@ export function UserMenu() {
     { key: 'density-comfortable', label: `${t('user.density')}: ${t('user.density.comfortable')}`, checked: density === 'comfortable', onSelect: () => setDensity('comfortable'), separatorBefore: true },
     { key: 'density-compact', label: `${t('user.density')}: ${t('user.density.compact')}`, checked: density === 'compact', onSelect: () => setDensity('compact') },
     { key: 'sessions', label: t('user.sessions'), icon: MonitorSmartphone, onSelect: () => void navigate({ to: '/settings/sessions' }), separatorBefore: true },
+    { key: 'notification-preferences', label: t('user.notificationPreferences'), icon: BellRing, onSelect: () => void navigate({ to: '/settings/notifications' }) },
     { key: 'sign-out', label: t('user.signOut'), icon: LogOut, onSelect: () => void signOut(queryClient, navigate), danger: true },
   ];
 

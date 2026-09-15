@@ -17,6 +17,9 @@ import { QuoteBuilderPage } from '../features/quotes/pages/QuoteBuilderPage';
 import { QuotesPage } from '../features/quotes/pages/QuotesPage';
 import { DashboardPage } from '../features/reports/pages/DashboardPage';
 import { ReportsPage } from '../features/reports/pages/ReportsPage';
+import { preferencesQuery } from '../features/notifications/api';
+import { NotificationPreferencesPage } from '../features/notifications/pages/NotificationPreferencesPage';
+import { NotificationsPage } from '../features/notifications/pages/NotificationsPage';
 import { LeadRecordPage } from '../features/leads/pages/LeadRecordPage';
 import { LeadsListPage } from '../features/leads/pages/LeadsListPage';
 import { meQuery } from '../shared/auth/me';
@@ -118,6 +121,24 @@ export const sessionsRoute = createRoute({
   loader: ({ context }) => context.queryClient.ensureQueryData(sessionsQuery),
   component: SessionsPage,
   staticData: { title: 'sessions.title' },
+});
+
+// --- notifications (FR-13.1) -----------------------------------------------------
+
+export const notificationsRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/notifications',
+  validateSearch: (search) => z.object({ show: z.enum(['unread']).optional().catch(undefined) }).parse(search),
+  component: NotificationsPage,
+  staticData: { title: 'notifications.title' },
+});
+
+export const notificationPreferencesRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/settings/notifications',
+  loader: ({ context }) => context.queryClient.ensureQueryData(preferencesQuery),
+  component: NotificationPreferencesPage,
+  staticData: { title: 'notifications.preferences.title' },
 });
 
 // --- leads (FR-02) -------------------------------------------------------------
@@ -289,6 +310,8 @@ export const routeTree = rootRoute.addChildren([
   appLayout.addChildren([
     homeRoute,
     sessionsRoute,
+    notificationsRoute,
+    notificationPreferencesRoute,
     leadsRoute,
     leadRecordRoute,
     dealsRoute,

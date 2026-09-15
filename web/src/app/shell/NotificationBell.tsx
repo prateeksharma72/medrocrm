@@ -1,91 +1,43 @@
-import { Button, EmptyState, Popover, PopoverContent, PopoverTrigger, Skeleton, cn, useToast } from '@medro/design-system';
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button, EmptyState, Popover, PopoverContent, PopoverTrigger, Skeleton, useToast } from '@medro/design-system';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link as RouterLink } from '@tanstack/react-router';
 import { Bell, BellOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { api } from '../../shared/api/client';
+import {
+  groupByDay,
+  notificationKeys,
+  notificationListQuery,
+  unreadQuery,
+  useMarkRead,
+  type NotificationItem,
+} from '../../features/notifications/api';
+import { NotificationRow } from '../../features/notifications/components/NotificationRow';
 import { subscribe } from '../../shared/api/sse';
 import { useT } from '../../shared/i18n/useT';
 
-/** FR-13.1: unread count live over SSE, and the notification centre. */
-export interface NotificationItem {
-  readonly id: string;
-  readonly eventType: string;
-  readonly title: string;
-  readonly body: string | null;
-  readonly relatedType: string | null;
-  readonly relatedId: string | null;
-  readonly urgent: boolean;
-  readonly readAt: string | null;
-  readonly createdAt: string;
-}
-
-export const unreadQuery = queryOptions({
-  queryKey: ['notifications', 'unread-count'],
-  queryFn: async () => ((await api.get('/api/v1/notifications/unread-count')) as { unread: number }).unread,
-  meta: { silent: true },
-});
-
-export const recentNotificationsQuery = queryOptions({
-  queryKey: ['notifications', 'recent'],
-  queryFn: async () => (await api.get('/api/v1/notifications', { query: { limit: 30 } })) as { items: NotificationItem[]; unreadCount: number },
-});
-
-function dayGroup(iso: string): 'today' | 'yesterday' | string {
-  const date = new Date(iso);
-  const today = new Date();
-  const yesterday = new Date(Date.now() - 86_400_000);
-  if (date.toDateString() === today.toDateString()) return 'today';
-  if (date.toDateString() === yesterday.toDateString()) return 'yesterday';
-  return date.toDateString();
-}
-
+/** FR-13.1: unread count live over SSE, and the most recent notifications. */
 export function NotificationBell() {
   const t = useT();
   const toast = useToast();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const unread = useQuery(unreadQuery).data ?? 0;
-  const recent = useQuery({ ...recentNotificationsQuery, enabled: open });
+  const recent = useQuery({ ...notificationListQuery(), enabled: open });
+  const markRead = useMarkRead();
 
   useEffect(
     () =>
       subscribe<NotificationItem & { channel?: string }>('/api/v1/notifications/stream', {
         onMessage: (item, event) => {
           if (event === 'ready' || !item.id) return;
-          void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+          void queryClient.invalidateQueries({ queryKey: notificationKeys.all });
           if (item.urgent) toast({ title: item.title, ...(item.body ? { description: item.body } : {}), tone: 'warning' });
         },
         // The stream has no replay: anything published while disconnected is refetched.
-        onReconnect: () => void queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+        onReconnect: () => void queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
       }),
     [queryClient, toast],
   );
-
-  const markRead = useMutation({
-    mutationFn: (body: { ids?: string[]; all?: boolean }) => api.post('/api/v1/notifications/read', { body }),
-    onMutate: async (body) => {
-      await queryClient.cancelQueries({ queryKey: ['notifications'] });
-      const previousCount = queryClient.getQueryData(unreadQuery.queryKey);
-      const previousList = queryClient.getQueryData(recentNotificationsQuery.queryKey);
-      const now = new Date().toISOString();
-      queryClient.setQueryData(unreadQuery.queryKey, (count) => (body.all ? 0 : Math.max(0, (count ?? 0) - (body.ids?.length ?? 0))));
-      queryClient.setQueryData(recentNotificationsQuery.queryKey, (list) =>
-        list ? { ...list, items: list.items.map((item) => (body.all || body.ids?.includes(item.id) ? { ...item, readAt: item.readAt ?? now } : item)) } : list,
-      );
-      return { previousCount, previousList };
-    },
-    onError: (_error, _body, context) => {
-      queryClient.setQueryData(unreadQuery.queryKey, context?.previousCount);
-      queryClient.setQueryData(recentNotificationsQuery.queryKey, context?.previousList);
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
-  });
-
-  const groups = new Map<string, NotificationItem[]>();
-  for (const item of recent.data?.items ?? []) {
-    const key = dayGroup(item.createdAt);
-    groups.set(key, [...(groups.get(key) ?? []), item]);
-  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -123,7 +75,7 @@ export function NotificationBell() {
           ) : (recent.data?.items.length ?? 0) === 0 ? (
             <EmptyState icon={BellOff} title={t('notifications.empty.title')} description={t('notifications.empty.description')} />
           ) : (
-            [...groups.entries()].map(([group, items]) => (
+            groupByDay(recent.data?.items ?? []).map(([group, items]) => (
               <section key={group} aria-label={group}>
                 <h3 className="sticky top-0 bg-surface px-3 pb-1 pt-2 text-xs font-medium text-fg-muted">
                   {group === 'today' ? t('notifications.today') : group === 'yesterday' ? t('notifications.yesterday') : t.date(items[0]!.createdAt, { day: 'numeric', month: 'short' })}
@@ -131,26 +83,18 @@ export function NotificationBell() {
                 <ul>
                   {items.map((item) => (
                     <li key={item.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!item.readAt) markRead.mutate({ ids: [item.id] });
-                        }}
-                        className={cn('flex w-full items-start gap-2 px-3 py-2 text-left transition-colors duration-fast hover:bg-hover', !item.readAt && 'bg-selected')}
-                      >
-                        <span aria-hidden className={cn('mt-1.5 size-1.5 shrink-0 rounded-full', item.readAt ? 'bg-transparent' : item.urgent ? 'bg-danger' : 'bg-brand-500')} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-medium text-fg">{item.title}</span>
-                          {item.body ? <span className="line-clamp-2 block text-sm text-fg-muted">{item.body}</span> : null}
-                          <span className="tabular mt-0.5 block text-xs text-fg-muted">{t.relative(item.createdAt)}</span>
-                        </span>
-                      </button>
+                      <NotificationRow item={item} compact onOpen={() => setOpen(false)} />
                     </li>
                   ))}
                 </ul>
               </section>
             ))
           )}
+        </div>
+        <div className="flex h-10 items-center justify-center border-t border-line">
+          <RouterLink to="/notifications" search={{}} onClick={() => setOpen(false)} className="text-sm font-medium text-fg-link hover:underline">
+            {t('notifications.viewAll')}
+          </RouterLink>
         </div>
       </PopoverContent>
     </Popover>

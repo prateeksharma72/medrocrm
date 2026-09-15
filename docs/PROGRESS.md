@@ -53,7 +53,7 @@ part of the integration run.
 Built feature by feature; each row closes with typecheck + lint + its Playwright
 pass green and a commit.
 
-**RESUME AT: feature 9 — Notifications.**
+**RESUME AT: feature 10 — Search.**
 
 | # | Feature | State |
 |---|---|---|
@@ -65,11 +65,28 @@ pass green and a commit.
 | 6 | Activities & Tasks | **Done** |
 | 7 | Quotes | **Done** |
 | 8 | Dashboards & Reports | **Done** |
-| 9 | Notifications | Not started |
+| 9 | Notifications | **Done** |
 | 10 | Search | Not started |
 | 11 | Settings (admin console) | Not started |
 | 12 | Mobile pass | Not started |
 | 13 | E2E golden flows + polish | Not started |
+
+### Feature 9 — Notifications (`web/src/features/notifications`)
+
+- **Notification centre (FR-13.1):** `/notifications` lists everything, grouped
+  by day, with an All / Unread filter in the URL and Mark all read. Each row is
+  one button: it marks the notification read and opens the lead, deal, account,
+  contact, quote or task list it is about. Urgent ones carry a badge.
+- **Bell:** unchanged live SSE count; its rows now open the record too, and a
+  View all link goes to the centre. The bell and the page share one data layer,
+  so marking read in either updates both optimistically.
+- **Preferences (FR-13.1):** `/settings/notifications` (also in the user menu)
+  shows every event in the catalogue with In-app and Email switches, saved per
+  event and channel. Urgent events are marked as sent immediately, and the page
+  explains the 15-minute digest. Push and Slack are not offered — the PWA is cut
+  and Slack is an interface with no implementation.
+- Covered by `web/e2e/notifications.spec.ts` (3 flows, including axe in light
+  and dark); `web/e2e/shell.spec.ts` still covers the live bell.
 
 ### Feature 8 — Dashboards & Reports (`web/src/features/reports`)
 

@@ -327,6 +327,8 @@ Per-system delivery (FRD FR-10 table):
 
 ## FR-13 Notifications
 
+**Web (feature 9).** The notification centre (`/notifications`), the live bell and per-event, per-channel preferences (`/settings/notifications`, in-app and email) are built on these routes: `web/src/features/notifications`, covered by `web/e2e/notifications.spec.ts` (3 flows) and the bell flow in `web/e2e/shell.spec.ts`.
+
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
 | FR-13.1 | In-app centre, email digests, browser push and Slack, with per-user per-event preferences | P0 | WIP |
