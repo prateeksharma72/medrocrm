@@ -323,6 +323,30 @@ export class LeadService {
     return duplicates.filter(DedupeService.isBlocking);
   }
 
+  /**
+   * FR-02.4 as the user types: every candidate `create` would consider, strongest
+   * first, through the same normalisation — so the warning shown while typing
+   * cannot disagree with what saving then does.
+   */
+  async previewDuplicates(input: {
+    firstName?: string | null | undefined;
+    lastName?: string | null | undefined;
+    company?: string | null | undefined;
+    emails?: string[] | undefined;
+    phones?: string[] | undefined;
+    website?: string | null | undefined;
+  }): Promise<DuplicateCandidate[]> {
+    const normalised = this.normalise(input as unknown as CreateLeadInput);
+    return this.dedupe.findCandidates({
+      emails: normalised.emails,
+      phones: normalised.phones,
+      companyDomain: normalised.companyDomain,
+      firstName: input.firstName ?? null,
+      lastName: input.lastName ?? null,
+      company: input.company ?? null,
+    });
+  }
+
   /** Fields `updateFields` may write, and the column each maps to. */
   static readonly UPDATABLE_FIELDS = {
     firstName: 'first_name',
@@ -716,6 +740,16 @@ export class LeadService {
         [leadId, tagId, tx.context.tenantId, tx.context.userId],
       );
     });
+  }
+
+  /** Tags for pickers and filters (FR-02.15 subset). */
+  async listTags(): Promise<Array<{ id: string; name: string; colour: string | null }>> {
+    const result = await this.db.read('lead.tags', async ({ client }) =>
+      client.query<{ id: string; name: string; colour: string | null }>(
+        `SELECT id, name, colour FROM tag ORDER BY name`,
+      ),
+    );
+    return result.rows;
   }
 
   async createTag(name: string, colour: string | null): Promise<Uuid> {

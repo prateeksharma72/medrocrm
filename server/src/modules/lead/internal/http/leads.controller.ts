@@ -7,10 +7,11 @@ import {
   HttpCode,
   Inject,
   Param,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
-import { ForbiddenError } from '../../../../shared-kernel/errors/problem.js';
+import { ForbiddenError, NotFoundError } from '../../../../shared-kernel/errors/problem.js';
 import type { Uuid } from '../../../../shared-kernel/ids/uuidv7.js';
 import { hasScope, type SecurityPrincipal } from '../../../../shared-kernel/security/principal.js';
 import { CurrentUser, RequirePermission } from '../../../identity/index.js';
@@ -23,11 +24,14 @@ import {
   mergeLeadsRequestSchema,
   qualificationRequestSchema,
   reassignRequestSchema,
+  updateLeadRequestSchema,
+  duplicateCheckRequestSchema,
   saveViewRequestSchema,
 } from '../../dto/lead.dto.js';
 import { BulkService } from '../service/bulk.service.js';
 import { ConversionService } from '../service/conversion.service.js';
 import { LeadListService } from '../service/lead-list.service.js';
+import { DedupeService } from '../service/dedupe.service.js';
 import { LeadService } from '../service/lead.service.js';
 import { MergeService } from '../service/merge.service.js';
 import { ScoringService } from '../service/scoring.service.js';
@@ -63,6 +67,7 @@ export class LeadsController {
     @Inject(ConversionService) private readonly conversions: ConversionService,
     @Inject(BulkService) private readonly bulk: BulkService,
     @Inject(ScoringService) private readonly scoring: ScoringService,
+    @Inject(DedupeService) private readonly dedupe: DedupeService,
   ) {}
 
   /** FR-02.11. `view` selects a saved view; filter and sort override it. */
@@ -108,6 +113,13 @@ export class LeadsController {
     await this.lists.deleteView(principal, key);
   }
 
+  /** Tags for pickers and the tag filter. Declared before `:id` so "tags" is never read as an id. */
+  @Get('tags')
+  @RequirePermission('lead.read')
+  async tags() {
+    return this.leads.listTags();
+  }
+
   /**
    * FR-02.1 create, with FR-02.4's duplicate handling.
    *
@@ -150,6 +162,43 @@ export class LeadsController {
     );
   }
 
+  /**
+   * FR-02.4 while typing, before anything is saved.
+   *
+   * Candidates the caller may see come back in full. A blocking match on a lead
+   * they may not see is only counted, so the form can still say "this already
+   * exists" without naming someone else's record (TAD 2.5).
+   */
+  @Post('duplicate-check')
+  @HttpCode(200)
+  @RequirePermission('lead.write')
+  async duplicateCheck(
+    @CurrentUser() principal: SecurityPrincipal,
+    @Body() body: unknown,
+  ) {
+    const input = duplicateCheckRequestSchema.parse(body);
+    const candidates = await this.leads.previewDuplicates(input);
+
+    const duplicates: Array<(typeof candidates)[number]> = [];
+    let hiddenBlocking = 0;
+    for (const candidate of candidates) {
+      try {
+        await this.lists.byId(principal, candidate.leadId);
+        duplicates.push(candidate);
+      } catch (error) {
+        if (!(error instanceof ForbiddenError || error instanceof NotFoundError)) throw error;
+        if (candidate.reason === 'email' || candidate.reason === 'phone') hiddenBlocking += 1;
+      }
+    }
+
+    return {
+      duplicates,
+      hiddenBlocking,
+      // "Create anyway (manager only)" — the same test `create` applies.
+      canCreateAnyway: hasScope(principal, 'lead.write', 'all'),
+    };
+  }
+
   @Get(':id')
   @RequirePermission('lead.read')
   async byId(
@@ -160,7 +209,61 @@ export class LeadsController {
     // resolves to its survivor rather than 404ing (FR-02.5).
     const resolved = await this.merges.resolveId(id);
     const lead = await this.lists.byId(principal, resolved);
-    return resolved === id ? lead : { ...lead, redirectedFrom: id };
+    // The record page shows every channel and tag; the list payload stays lean.
+    const detailed = { ...lead, ...(await this.lists.contactPointsOf(resolved)) };
+    return resolved === id ? detailed : { ...detailed, redirectedFrom: id };
+  }
+
+  /** FR-02.1 inline edit of the identity fields, under the same write ACL as every other lead write. */
+  @Patch(':id')
+  @RequirePermission('lead.write')
+  async update(
+    @CurrentUser() principal: SecurityPrincipal,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    const input = updateLeadRequestSchema.parse(body);
+    await this.assertWritable(principal, id);
+    // Only the keys the caller sent: an absent field is left alone, never cleared.
+    const fields = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined)) as Record<keyof typeof input, string | null>;
+    await this.leads.updateFields(id, fields);
+    return this.lists.byId(principal, id);
+  }
+
+  /**
+   * FR-02.4 on an existing record: the duplicates card and its Merge action.
+   *
+   * Candidates the caller may not see are dropped, not masked — a name and
+   * company of someone else's lead is exactly the leak TAD 2.5 forbids.
+   */
+  @Get(':id/duplicates')
+  @RequirePermission('lead.read')
+  async duplicates(
+    @CurrentUser() principal: SecurityPrincipal,
+    @Param('id') id: string,
+  ) {
+    const lead = await this.lists.byId(principal, id);
+    const { emails, phones } = await this.lists.contactPointsOf(id);
+    const candidates = await this.dedupe.findCandidates({
+      emails,
+      phones,
+      companyDomain: (lead.companyDomain as string | null) ?? null,
+      firstName: (lead.firstName as string | null) ?? null,
+      lastName: (lead.lastName as string | null) ?? null,
+      company: (lead.company as string | null) ?? null,
+      excludeLeadId: id,
+    });
+
+    const visible = [];
+    for (const candidate of candidates) {
+      try {
+        await this.lists.byId(principal, candidate.leadId);
+        visible.push(candidate);
+      } catch (error) {
+        if (!(error instanceof ForbiddenError || error instanceof NotFoundError)) throw error;
+      }
+    }
+    return visible;
   }
 
   @Get(':id/score-history')

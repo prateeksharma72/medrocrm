@@ -78,7 +78,7 @@ export default {
     borderRadius: { none: '0', sm: v('radius-sm'), DEFAULT: v('radius-md'), md: v('radius-md'), lg: v('radius-lg'), full: v('radius-full') },
     borderWidth: { 0: '0', DEFAULT: v('space-px'), 2: v('space-0-5') },
     boxShadow: { none: 'none', sm: v('shadow-sm'), md: v('shadow-md'), lg: v('shadow-lg') },
-    zIndex: { 0: '0', 10: '10', dropdown: v('z-dropdown'), sticky: v('z-sticky'), drawer: v('z-drawer'), modal: v('z-modal'), toast: v('z-toast'), command: v('z-command') },
+    zIndex: { 0: '0', 10: '10', dropdown: v('z-dropdown'), sticky: v('z-sticky'), drawer: v('z-drawer'), modal: v('z-modal'), popover: v('z-popover'), toast: v('z-toast'), command: v('z-command') },
     transitionDuration: { fast: v('motion-duration-fast'), DEFAULT: v('motion-duration-base'), base: v('motion-duration-base'), slow: v('motion-duration-slow') },
     transitionTimingFunction: { DEFAULT: v('motion-easing-out'), standard: v('motion-easing-standard'), emphasised: v('motion-easing-emphasised'), out: v('motion-easing-out') },
     extend: {

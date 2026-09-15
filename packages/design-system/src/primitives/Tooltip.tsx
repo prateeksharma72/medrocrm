@@ -23,7 +23,7 @@ export function Tooltip({ content, children, shortcut, side = 'top' }: TooltipPr
           <RadixTooltip.Content
             side={side}
             sideOffset={6}
-            className="z-dropdown flex animate-fade-in items-center gap-2 rounded-md bg-fg px-2 py-1 text-xs text-fg-inverse shadow-md"
+            className="z-popover flex animate-fade-in items-center gap-2 rounded-md bg-fg px-2 py-1 text-xs text-fg-inverse shadow-md"
           >
             {content}
             {shortcut ? <Kbd className="border-transparent bg-fg-secondary text-fg-inverse">{shortcut}</Kbd> : null}
@@ -52,7 +52,7 @@ export function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          'z-dropdown min-w-48 animate-scale-in rounded-lg border border-line bg-surface p-2 text-fg shadow-md outline-none',
+          'z-popover min-w-48 animate-scale-in rounded-lg border border-line bg-surface p-2 text-fg shadow-md outline-none',
           className,
         )}
         {...props}

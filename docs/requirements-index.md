@@ -97,6 +97,8 @@ authenticates against. The embeddable builder UI is not built.
 **FR-03 and FR-04 are built.** The thin slices FR-02.13 needed became full
 modules; see the notes under each section.
 
+**Web (feature 3).** The Leads list, record, quick create, merge and convert screens are built on these routes: `web/src/features/leads`, covered by `web/e2e/leads.spec.ts` (9 flows, each citing its FR). Building them added the reads the screens needed — a people directory, picklist values, lead tags, a record-level duplicates route, a live duplicate check and PATCH for inline edit — each tested in `server/test/lead-ui-routes.integration.test.ts`.
+
 ## FR-03 Contacts and Accounts
 
 | ID | Requirement | Priority | Status |

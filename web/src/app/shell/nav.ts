@@ -1,4 +1,4 @@
-import { Home, Settings, type LucideIcon } from 'lucide-react';
+import { Home, Settings, UserPlus, type LucideIcon } from 'lucide-react';
 import type { MessageKey } from '../../shared/i18n/messages';
 
 /**
@@ -19,7 +19,8 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
-  { key: 'home', label: 'nav.home', icon: Home, to: '/', anyOf: [], shortcut: 'G H' },
+  { key: 'home', label: 'nav.home', icon: Home, to: '/', anyOf: [] },
+  { key: 'leads', label: 'nav.leads', icon: UserPlus, to: '/leads', anyOf: ['lead.read'] },
 ];
 
 export const NAV_FOOTER: readonly NavItem[] = [

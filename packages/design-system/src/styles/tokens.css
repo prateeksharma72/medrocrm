@@ -120,6 +120,7 @@
   --z-sticky: 1100;
   --z-drawer: 1200;
   --z-modal: 1300;
+  --z-popover: 1350;
   --z-toast: 1400;
   --z-command: 1500;
   --breakpoint-sm: 640px;

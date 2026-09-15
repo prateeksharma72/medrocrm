@@ -33,6 +33,9 @@ export async function uiLogin(page: Page, email: string, password = DEMO_PASSWOR
   await page.getByLabel('Work email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
+  // With the real password, wait until the session is stored and the app has
+  // navigated away — a goto before that lands back on /login.
+  if (password === DEMO_PASSWORD) await page.waitForURL((url) => !url.pathname.startsWith('/login'));
 }
 
 export async function storedTokens(page: Page): Promise<{ accessToken: string; refreshToken: string; expiresAt: number } | null> {

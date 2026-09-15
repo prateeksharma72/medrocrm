@@ -319,6 +319,37 @@ export class LeadListService {
     });
   }
 
+  /**
+   * Emails, phones and tags of one lead, primary first. No policy check of its
+   * own: callers load the lead through `byId` first, which is the check.
+   */
+  async contactPointsOf(leadId: string): Promise<{
+    emails: string[];
+    phones: string[];
+    tags: Array<{ id: string; name: string; colour: string | null }>;
+  }> {
+    return this.db.read('lead.contactPoints', async ({ client }) => {
+      const emails = await client.query<{ email: string }>(
+        `SELECT email FROM lead_email WHERE lead_id = $1 ORDER BY is_primary DESC, created_at`,
+        [leadId],
+      );
+      const phones = await client.query<{ e164: string }>(
+        `SELECT e164 FROM lead_phone WHERE lead_id = $1 ORDER BY is_primary DESC, created_at`,
+        [leadId],
+      );
+      const tags = await client.query<{ id: string; name: string; colour: string | null }>(
+        `SELECT t.id, t.name, t.colour FROM lead_tag lt JOIN tag t ON t.id = lt.tag_id
+          WHERE lt.lead_id = $1 ORDER BY t.name`,
+        [leadId],
+      );
+      return {
+        emails: emails.rows.map((row) => row.email),
+        phones: phones.rows.map((row) => row.e164),
+        tags: tags.rows,
+      };
+    });
+  }
+
   /** A single lead, with the IDOR policy check applied (TAD 2.5). */
   async byId(
     principal: SecurityPrincipal,

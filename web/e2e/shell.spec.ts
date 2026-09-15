@@ -109,7 +109,8 @@ test.describe('sessions', () => {
 
     const remote = list.getByRole('listitem').filter({ hasText: 'Playwright remote device' }).first();
     await remote.getByRole('button', { name: 'Sign out' }).click();
-    await expect(page.getByText(/Signed out of Playwright remote device/)).toBeVisible();
+    // Exact: the toast is also announced in a screen-reader-only copy.
+    await expect(page.getByText('Signed out of Playwright remote device.', { exact: true })).toBeVisible();
 
     // The remote device's tokens are dead server-side, not just hidden.
     await expect.poll(async () => (await apiAs(other.accessToken, 'GET', '/api/v1/me')).status).toBe(401);

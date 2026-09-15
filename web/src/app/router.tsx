@@ -1,6 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, createRoute, createRouter, Outlet, redirect } from '@tanstack/react-router';
 import { z } from 'zod';
+import { LEAD_TABS, leadQuery, leadViewsQuery } from '../features/leads/api';
+import { LeadRecordPage } from '../features/leads/pages/LeadRecordPage';
+import { LeadsListPage } from '../features/leads/pages/LeadsListPage';
 import { meQuery } from '../shared/auth/me';
 import type { MessageKey } from '../shared/i18n/messages';
 import { tokenStore } from '../shared/auth/tokens';
@@ -79,6 +82,34 @@ export const sessionsRoute = createRoute({
   staticData: { title: 'sessions.title' },
 });
 
+// --- leads (FR-02) -------------------------------------------------------------
+
+/** The URL is the source of truth for the list: view, filter DSL, sort and the open quick view. */
+const leadsSearch = z.object({
+  view: z.string().max(63).optional().catch(undefined),
+  filter: z.string().max(2000).optional().catch(undefined),
+  sort: z.string().max(120).optional().catch(undefined),
+  lead: z.string().uuid().optional().catch(undefined),
+});
+
+export const leadsRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/leads',
+  validateSearch: (search) => leadsSearch.parse(search),
+  loader: ({ context }) => context.queryClient.ensureQueryData(leadViewsQuery),
+  component: LeadsListPage,
+  staticData: { title: 'nav.leads' },
+});
+
+export const leadRecordRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/leads/$leadId',
+  validateSearch: (search) => z.object({ tab: z.enum(LEAD_TABS).optional().catch(undefined) }).parse(search),
+  loader: ({ context, params }) => context.queryClient.ensureQueryData(leadQuery(params.leadId)),
+  component: LeadRecordPage,
+  staticData: { title: 'nav.leads' },
+});
+
 declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     title?: MessageKey;
@@ -90,7 +121,7 @@ declare module '@tanstack/react-router' {
 
 export const routeTree = rootRoute.addChildren([
   authLayout.addChildren([loginRoute, acceptInviteRoute]),
-  appLayout.addChildren([homeRoute, sessionsRoute]),
+  appLayout.addChildren([homeRoute, sessionsRoute, leadsRoute, leadRecordRoute]),
 ]);
 
 export function createAppRouter(queryClient: QueryClient) {

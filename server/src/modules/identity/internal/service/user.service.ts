@@ -103,6 +103,18 @@ export class UserService {
     return rows as UserRow[];
   }
 
+  /** Active users for pickers and avatars — no email, status history or login data. */
+  async directory(): Promise<Array<{ id: string; fullName: string; teamId: string | null; roleKey: string }>> {
+    return this.db.read('user.directory', async ({ db }) =>
+      db
+        .select({ id: appUser.id, fullName: appUser.fullName, teamId: appUser.teamId, roleKey: role.key })
+        .from(appUser)
+        .innerJoin(role, eq(role.id, appUser.roleId))
+        .where(and(isNull(appUser.deletedAt), eq(appUser.status, 'active')))
+        .orderBy(asc(appUser.fullName)),
+    );
+  }
+
   async byId(id: string): Promise<UserRow> {
     const rows = await this.db.read('user.byId', async ({ db }) =>
       db

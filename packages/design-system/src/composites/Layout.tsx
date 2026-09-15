@@ -2,7 +2,7 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import * as RadixLabel from '@radix-ui/react-label';
 import * as RadixTabs from '@radix-ui/react-tabs';
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
-import { cloneElement, isValidElement, useId, type HTMLAttributes, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useEffect, useId, type HTMLAttributes, type ReactElement, type ReactNode } from 'react';
 import { Button, IconButton } from '../primitives/Button.js';
 import { Icon } from '../primitives/Icon.js';
 import { cn } from '../utils/cn.js';
@@ -186,6 +186,23 @@ export interface DrawerProps {
 
 /** Right-side panel for quick view and quick create (TAD 4.4). Esc closes. */
 export function Drawer({ open, onOpenChange, title, description, actions, children, footer, wide, modal = true }: DrawerProps) {
+  // Escape closes a non-modal drawer. Radix marks the key handled for a
+  // non-modal layer without closing it, so the drawer listens on the window.
+  useEffect(() => {
+    if (!open || modal) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      // A select, menu or popover open above the drawer owns the key first; Radix
+      // marks Escape handled for a non-modal layer without closing it, so the
+      // check is what is open, not defaultPrevented. An inner control that
+      // consumes Escape (an inline editor) stops propagation and never reaches here.
+      if (document.querySelector('[data-radix-popper-content-wrapper]')) return;
+      onOpenChange(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, modal, onOpenChange]);
+
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange} modal={modal}>
       <RadixDialog.Portal>

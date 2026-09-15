@@ -50,6 +50,17 @@ export class UsersController {
     return this.users.list();
   }
 
+  /**
+   * The people directory (FR-02.7, FR-05.3): names for owner pickers, avatars
+   * and @mentions. Every signed-in user needs it, and it carries no email,
+   * login history or status, so it is not behind `user.manage`. Declared
+   * before `users/:id` so "directory" is never read as an id.
+   */
+  @Get('users/directory')
+  async directory(): Promise<Array<{ id: string; fullName: string; teamId: string | null; roleKey: string }>> {
+    return this.users.directory();
+  }
+
   @Get('users/:id')
   @RequirePermission('user.manage')
   async byId(@Param('id') id: string): Promise<UserRow> {

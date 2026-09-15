@@ -73,6 +73,7 @@
     "sticky": { "$type": "number", "$value": "1100" },
     "drawer": { "$type": "number", "$value": "1200" },
     "modal": { "$type": "number", "$value": "1300" },
+    "popover": { "$type": "number", "$value": "1350" },
     "toast": { "$type": "number", "$value": "1400" },
     "command": { "$type": "number", "$value": "1500" }
   },

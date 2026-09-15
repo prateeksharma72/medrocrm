@@ -267,6 +267,7 @@ export const tokens = {
     "sticky": "1100",
     "drawer": "1200",
     "modal": "1300",
+    "popover": "1350",
     "toast": "1400",
     "command": "1500"
   },

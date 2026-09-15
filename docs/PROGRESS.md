@@ -53,13 +53,13 @@ part of the integration run.
 Built feature by feature; each row closes with typecheck + lint + its Playwright
 pass green and a commit.
 
-**RESUME AT: feature 3 — Leads.**
+**RESUME AT: feature 4 — Deals (Kanban, record, forecast).**
 
 | # | Feature | State |
 |---|---|---|
 | 1 | Design system: tokens, primitives, composites, Storybook | **Done** |
 | 2 | App shell, auth, API plumbing, FieldRenderer | **Done** |
-| 3 | Leads | Not started |
+| 3 | Leads | **Done** |
 | 4 | Deals (Kanban, record, forecast) | Not started |
 | 5 | Accounts & Contacts | Not started |
 | 6 | Activities & Tasks | Not started |
@@ -70,6 +70,61 @@ pass green and a commit.
 | 11 | Settings (admin console) | Not started |
 | 12 | Mobile pass | Not started |
 | 13 | E2E golden flows + polish | Not started |
+
+### Feature 3 — Leads (`web/src/features/leads`)
+
+- **List (FR-02.11):** saved views as tabs (My Leads, Team Leads, Unassigned, SLA
+  at risk, Hot), the filter DSL as editable chips, keyset pagination on scroll,
+  server-side sort. The URL is the source of truth — view, filter, sort and the
+  open quick view all live in it, so any list state is a link. Opening a
+  built-in view resolves its `$me` / `$myTeam` placeholders into real chips, so
+  editing one is possible without re-typing it; "Save view" stores the result
+  as the user's own.
+- **Table:** score bar, live SLA countdown pill (amber inside the last half
+  hour), source, owner avatar, relative created date; inline edit of Company in
+  the cell; row click opens the quick-view drawer without leaving the list.
+- **Bulk (FR-02.14):** assign, status (with reason or revisit date when the
+  target demands one), tag and delete, queued on the server and polled to a
+  result toast that reports partial failures.
+- **Record:** inline-editable name and company, status control offering only
+  legal moves (FR-02.6) with Unqualified asking for a reason and Nurture for a
+  date, owner picker for whoever holds `deal.reassign` (FR-02.7), score
+  breakdown popover (FR-02.9), first-touch SLA card, and tabs for Overview,
+  Timeline, Tasks, Notes, Files and History (field history only for
+  `audit.read`). Every change is optimistic with rollback.
+- **Qualification (FR-02.12):** BANT fields with a visible 4-part gate, and an
+  ICP checklist built from the tenant's own ICP scoring rules rather than an
+  invented list.
+- **Duplicates (FR-02.4, FR-02.5):** the record lists candidates the caller may
+  see, strongest first; Merge compares the two leads field by field, defaulting
+  to this lead except where it is empty. The merged-away lead's URL resolves to
+  the survivor with a banner.
+- **Quick create (FR-02.1):** a side sheet validated by the shared
+  `createLeadRequestSchema`, with a live duplicate check as the user types —
+  visible matches are named, blocking matches on records they cannot see are
+  only counted, and "Create anyway" appears only for a manager.
+- **Convert (FR-02.13):** account from the lead or an existing one, pipeline
+  filtered by business line, deal name, amount and close date. A refusal (an
+  unassigned lead cannot convert) is shown in the dialog, not a fading toast.
+- **Backend additions:** `GET /users/directory` (names for pickers, no contact
+  or login data), `GET /picklists/:key/values` (Unqualified reasons and other
+  values every user needs), `GET /leads/tags`, `PATCH /leads/:id` for inline
+  edit, `GET /leads/:id/duplicates`, `POST /leads/duplicate-check`, and emails,
+  phones and tags on the lead record. Lead request schemas moved to
+  `packages/shared`. `server/test/lead-ui-routes.integration.test.ts` (14).
+- **Design-system fixes this feature exposed:** dropdowns, menus, tooltips and
+  popovers sat below modal overlays, so no select inside a dialog could be used
+  — they now render on a `z.popover` layer above modals; and a non-modal drawer
+  ignored Escape, because Radix marks the key handled for a non-modal layer
+  without closing it.
+- **Verification:** web `tsc` and `eslint` clean, server `tsc` and `eslint`
+  clean, design-system axe unit tests 15/15. Playwright `web/e2e/leads.spec.ts`
+  **9/9** against the real stack: views and URL state, quick view with Escape,
+  inline edit persisted, status change, BANT gate refusing Qualified, owner
+  assignment, convert, Unqualified reason dialog, live duplicate warning then
+  create, merge with survivorship, bulk tag through the worker, a rep saving a
+  view, a rep seeing no owner picker and no field history, and axe WCAG AA on
+  the list and a record in light and dark. `shell.spec.ts` re-run as regression.
 
 ### Feature 2 — app shell, auth and plumbing (`web/`)
 

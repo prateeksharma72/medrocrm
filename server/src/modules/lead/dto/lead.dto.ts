@@ -1,6 +1,19 @@
 import { z } from 'zod';
 import { LEAD_STATUSES } from './lead-status.contract.js';
 
+/** One definition, two consumers: the SPA's forms validate with these same schemas. */
+export {
+  convertLeadRequestSchema,
+  createLeadRequestSchema,
+  duplicateCheckRequestSchema,
+  qualificationRequestSchema,
+  updateLeadRequestSchema,
+  type ConvertLeadRequest,
+  type CreateLeadRequest,
+  type QualificationRequest,
+  type UpdateLeadRequest,
+} from '@medro/shared';
+
 /**
  * Lead request contracts (TAD 2.9).
  *
@@ -9,61 +22,12 @@ import { LEAD_STATUSES } from './lead-status.contract.js';
  */
 const businessLine = z.enum(['services', 'medroworks', 'both']);
 
-export const createLeadRequestSchema = z.object({
-  firstName: z.string().max(120).nullish(),
-  lastName: z.string().max(120).nullish(),
-  company: z.string().max(200).nullish(),
-  // Shape only. The mandatory-field rules of FR-02.1 are conditional across
-  // fields ("name OR company", "at least one channel"), which Zod can express
-  // but not with field-level errors the form can attach — so they live in the
-  // service, where the error carries the field it belongs to.
-  emails: z.array(z.string().max(320)).max(10).optional(),
-  phones: z.array(z.string().max(40)).max(10).optional(),
-  linkedinUrl: z.string().max(500).nullish(),
-  website: z.string().max(500).nullish(),
-  sourceId: z.string().uuid(),
-  subSourceId: z.string().uuid().nullish(),
-  campaign: z.string().max(200).nullish(),
-  businessLine,
-  serviceInterest: z.array(z.string().max(60)).max(20).optional(),
-  territoryId: z.string().uuid().nullish(),
-  customFields: z.record(z.unknown()).optional(),
-  tagIds: z.array(z.string().uuid()).max(25).optional(),
-  /** FR-02.4's "Create anyway", which the service restricts to managers. */
-  createAnyway: z.boolean().optional(),
-});
-export type CreateLeadRequest = z.infer<typeof createLeadRequestSchema>;
-
 export const changeStatusRequestSchema = z.object({
   status: z.enum(LEAD_STATUSES),
   unqualifiedReasonId: z.string().uuid().nullish(),
   nurtureUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
 });
 export type ChangeStatusRequest = z.infer<typeof changeStatusRequestSchema>;
-
-export const qualificationRequestSchema = z.object({
-  budget: z.string().max(500).nullish(),
-  authority: z.string().max(500).nullish(),
-  need: z.string().max(2000).nullish(),
-  timeline: z.string().max(500).nullish(),
-  icpChecklist: z.record(z.unknown()).optional(),
-  painPoints: z.string().max(4000).nullish(),
-  currentTool: z.string().max(120).nullish(),
-  techStack: z.array(z.string().max(60)).max(40).optional(),
-  decisionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
-  competitor: z.string().max(200).nullish(),
-});
-export type QualificationRequest = z.infer<typeof qualificationRequestSchema>;
-
-export const convertLeadRequestSchema = z.object({
-  pipelineKey: z.string().min(1).max(60),
-  accountId: z.string().uuid().nullish(),
-  opportunityName: z.string().max(200).nullish(),
-  amount: z.number().nonnegative().optional(),
-  currency: z.string().length(3).optional(),
-  expectedClose: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
-});
-export type ConvertLeadRequest = z.infer<typeof convertLeadRequestSchema>;
 
 export const mergeLeadsRequestSchema = z.object({
   losingId: z.string().uuid(),

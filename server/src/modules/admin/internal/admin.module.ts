@@ -3,6 +3,7 @@ import { AuditWriter } from '../../../shared-kernel/audit/audit.writer.js';
 import { TenantDb } from '../../../shared-kernel/db/tenant-db.js';
 import { AdminController } from './http/admin.controller.js';
 import { FieldsController } from './http/fields.controller.js';
+import { PicklistsController } from './http/picklists.controller.js';
 import { ConfigurationService } from './service/configuration.service.js';
 import { CustomFieldService } from './service/custom-field.service.js';
 
@@ -14,7 +15,7 @@ import { CustomFieldService } from './service/custom-field.service.js';
  * holds without each module reimplementing the engine.
  */
 @Module({
-  controllers: [AdminController, FieldsController],
+  controllers: [AdminController, FieldsController, PicklistsController],
   providers: [
     { provide: AuditWriter, useClass: AuditWriter },
     {

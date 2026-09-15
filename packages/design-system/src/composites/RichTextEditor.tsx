@@ -137,7 +137,7 @@ export function RichTextEditor({
 
 function position(element: HTMLElement, rect: DOMRect | null | undefined) {
   if (!rect) return;
-  Object.assign(element.style, { position: 'fixed', left: `${rect.left}px`, top: `${rect.bottom + 4}px`, zIndex: 'var(--z-dropdown)' });
+  Object.assign(element.style, { position: 'fixed', left: `${rect.left}px`, top: `${rect.bottom + 4}px`, zIndex: 'var(--z-popover)' });
 }
 
 type MentionListProps = SuggestionProps<MentionCandidate>;

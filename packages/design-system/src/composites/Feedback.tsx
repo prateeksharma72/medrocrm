@@ -114,7 +114,7 @@ export function Menu({
         <RadixMenu.Content
           align={align}
           sideOffset={4}
-          className="z-dropdown min-w-48 animate-scale-in rounded-lg border border-line bg-surface p-1 shadow-md"
+          className="z-popover min-w-48 animate-scale-in rounded-lg border border-line bg-surface p-1 shadow-md"
         >
           {label ? <RadixMenu.Label className="px-2 py-1.5 text-xs font-medium text-fg-muted">{label}</RadixMenu.Label> : null}
           {items.map((item) => (
