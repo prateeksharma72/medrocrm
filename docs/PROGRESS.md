@@ -53,7 +53,7 @@ part of the integration run.
 Built feature by feature; each row closes with typecheck + lint + its Playwright
 pass green and a commit.
 
-**RESUME AT: feature 8 — Dashboards & Reports.**
+**RESUME AT: feature 9 — Notifications.**
 
 | # | Feature | State |
 |---|---|---|
@@ -64,12 +64,31 @@ pass green and a commit.
 | 5 | Accounts & Contacts | **Done** |
 | 6 | Activities & Tasks | **Done** |
 | 7 | Quotes | **Done** |
-| 8 | Dashboards & Reports | Not started |
+| 8 | Dashboards & Reports | **Done** |
 | 9 | Notifications | Not started |
 | 10 | Search | Not started |
 | 11 | Settings (admin console) | Not started |
 | 12 | Mobile pass | Not started |
 | 13 | E2E golden flows + polish | Not started |
+
+### Feature 8 — Dashboards & Reports (`web/src/features/reports`)
+
+- **Role dashboards (FR-09.1):** Home is the dashboard. A rep lands on My work
+  (overdue / today / next 7 days, tasks due now, pipeline by stage, activity
+  against the meetings target); customer success on renewals due in 90 days,
+  active MRR, trial-to-paid and the MedroWorks funnel; everyone else on the
+  company view (forecast vs quota, closed won, win rate, first-response SLA,
+  pipeline by line of business, top open deals, recent breaches). Managers can
+  switch between the three; the view and date range live in the URL.
+- **Standard reports (FR-09.2):** the nine fixed reports in a catalogue, each a
+  grid with money and percentages formatted, filtered by date range from the
+  URL. Export CSV goes through `POST /exports` (FR-12.3's cap, watermark and
+  audit) and is polled until the download link is ready; a failed job says why.
+- The dashboard and report routes now declare their filters as a query schema,
+  so the generated client types `from`, `to`, `ownerId`, `pipelineId`,
+  `territoryId`, `sourceId` and `businessLine`.
+- Exports email the link, so MailHog must be up (`docker compose up -d mailhog`).
+- Covered by `web/e2e/reports.spec.ts` (5 flows, including axe in light and dark).
 
 ### Feature 7 — Quotes (`web/src/features/quotes`)
 

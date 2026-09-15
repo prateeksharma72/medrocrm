@@ -15,6 +15,8 @@ import { LEAD_TABS, leadQuery, leadViewsQuery } from '../features/leads/api';
 import { quoteQuery } from '../features/quotes/api';
 import { QuoteBuilderPage } from '../features/quotes/pages/QuoteBuilderPage';
 import { QuotesPage } from '../features/quotes/pages/QuotesPage';
+import { DashboardPage } from '../features/reports/pages/DashboardPage';
+import { ReportsPage } from '../features/reports/pages/ReportsPage';
 import { LeadRecordPage } from '../features/leads/pages/LeadRecordPage';
 import { LeadsListPage } from '../features/leads/pages/LeadsListPage';
 import { meQuery } from '../shared/auth/me';
@@ -24,7 +26,6 @@ import { AuthLayout } from './auth/AuthLayout';
 import { AcceptInvitePage } from './auth/AcceptInvitePage';
 import { LoginPage } from './auth/LoginPage';
 import { NotFound, RouteError } from './errors';
-import { HomePage } from './home/HomePage';
 import { SessionsPage, sessionsQuery } from './settings/SessionsPage';
 import { AppShell } from './shell/AppShell';
 
@@ -83,8 +84,32 @@ export const appLayout = createRoute({
 export const homeRoute = createRoute({
   getParentRoute: () => appLayout,
   path: '/',
-  component: HomePage,
+  // FR-09.1: home is the role dashboard; the role and range are in the URL.
+  validateSearch: (search) =>
+    z
+      .object({
+        dashboard: z.enum(['founder', 'rep', 'csm']).optional().catch(undefined),
+        range: z.enum(['30d', '90d', '365d']).optional().catch(undefined),
+      })
+      .parse(search),
+  component: DashboardPage,
   staticData: { title: 'nav.home' },
+});
+
+// --- reports (FR-09.2) ---------------------------------------------------------
+
+export const reportsRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/reports',
+  validateSearch: (search) =>
+    z
+      .object({
+        report: z.string().max(60).optional().catch(undefined),
+        range: z.enum(['30d', '90d', '365d']).optional().catch(undefined),
+      })
+      .parse(search),
+  component: ReportsPage,
+  staticData: { title: 'nav.reports' },
 });
 
 export const sessionsRoute = createRoute({
@@ -276,6 +301,7 @@ export const routeTree = rootRoute.addChildren([
     tasksRoute,
     quotesRoute,
     quoteRoute,
+    reportsRoute,
   ]),
 ]);
 

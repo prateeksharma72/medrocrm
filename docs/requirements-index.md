@@ -259,6 +259,8 @@ whatever the sweep does.
 
 ## FR-09 Reporting, Dashboards and Forecasting
 
+**Web (feature 8).** Home is the role dashboard (Founder, Rep, CSM) and `/reports` runs the nine standard reports with CSV export through `/exports`: `web/src/features/reports`, covered by `web/e2e/reports.spec.ts` (5 flows). The dashboard and report routes now parse their filters through a declared query schema, so the generated client types them.
+
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
 | FR-09.1 | Role-based default dashboards (Founder, Rep, CSM, Marketing) under 3 s | P0 | DONE |

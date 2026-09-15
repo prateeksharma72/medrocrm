@@ -1,9 +1,25 @@
 import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
+import { qs } from '../../../../shared-kernel/http/query-schemas.js';
 import type { SecurityPrincipal } from '../../../../shared-kernel/security/principal.js';
 import { CurrentUser, RequirePermission } from '../../../identity/index.js';
 import { dashboardRoleSchema, reportFiltersSchema } from '../../dto/reporting.dto.js';
 import { DashboardService } from '../service/dashboard.service.js';
 import { ReportService } from '../service/report.service.js';
+
+/**
+ * The filter fields as the query string carries them. Parsed first so the
+ * OpenAPI document (and the generated client) describe them; the defaults and
+ * range checks then run in `reportFiltersSchema`.
+ */
+export const reportFiltersQuerySchema = qs.object({
+  from: qs.date(),
+  to: qs.date(),
+  ownerId: qs.uuid(),
+  pipelineId: qs.uuid(),
+  territoryId: qs.uuid(),
+  sourceId: qs.uuid(),
+  businessLine: qs.oneOf(['services', 'medroworks', 'both']),
+});
 
 /**
  * `/api/v1/dashboards/:role` (FR-09.1) and `/api/v1/reports` (FR-09.2).
@@ -29,7 +45,7 @@ export class ReportingController {
     return this.dashboards.dashboard(
       principal,
       dashboardRoleSchema.parse(role),
-      reportFiltersSchema.parse(query),
+      reportFiltersSchema.parse(reportFiltersQuerySchema.parse(query)),
     );
   }
 
@@ -46,6 +62,6 @@ export class ReportingController {
     @Param('key') key: string,
     @Query() query: Record<string, unknown>,
   ) {
-    return this.reports.run(principal, key, reportFiltersSchema.parse(query));
+    return this.reports.run(principal, key, reportFiltersSchema.parse(reportFiltersQuerySchema.parse(query)));
   }
 }
