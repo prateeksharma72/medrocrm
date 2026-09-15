@@ -34,8 +34,10 @@ export default tseslint.config(
     },
   },
   {
-    // The one place allowed to call fetch: the client transport itself.
-    files: ['src/shared/api/transport.ts', 'src/shared/api/sse.ts'],
+    // The only places allowed to call fetch: the client transport, the SSE
+    // stream, and the presigned PUT that sends attachment bytes straight to the
+    // bucket — that one is not an API call and must not carry our bearer token.
+    files: ['src/shared/api/transport.ts', 'src/shared/api/sse.ts', 'src/shared/api/upload.ts'],
     rules: { 'no-restricted-globals': 'off' },
   },
 );

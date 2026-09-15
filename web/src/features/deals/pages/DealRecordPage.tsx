@@ -44,6 +44,7 @@ import {
   type MissingItem,
   type Stage,
 } from '../api';
+import { ApplyPlaybookButton } from '../../activities/components/ApplyPlaybookButton';
 import { DealStatusPill, FORECAST_LABEL, StageStepper } from '../components/cells';
 import { ExitCriteriaDialog } from '../components/ExitCriteriaDialog';
 import { useAddLineItem, useMoveStage, useRemoveLineItem, useUpdateDeal } from '../mutations';
@@ -132,7 +133,10 @@ export function DealRecordPage() {
           </div>
         </div>
 
-        <StageStepper stages={stages} currentStageId={deal.stageId} onPick={onPickStage} disabled={!editable} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <StageStepper stages={stages} currentStageId={deal.stageId} onPick={onPickStage} disabled={!editable} />
+          <ApplyPlaybookButton relatedType="opportunity" relatedId={deal.id} />
+        </div>
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
           <span className="tabular text-fg-muted">{t('deals.card.probability', { probability: deal.probability })}</span>

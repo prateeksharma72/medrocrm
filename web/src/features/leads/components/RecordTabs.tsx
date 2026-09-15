@@ -6,6 +6,7 @@ import { api, describeError } from '../../../shared/api/client';
 import { useCan } from '../../../shared/auth/me';
 import type { MessageKey } from '../../../shared/i18n/messages';
 import { useT } from '../../../shared/i18n/useT';
+import { ComposeBar } from '../../activities/components/ComposeBar';
 import { useDirectory } from './cells';
 
 /**
@@ -155,11 +156,14 @@ export function TimelineTab({ relatedType, relatedId }: { relatedType: RelatedTy
   const people = useDirectory();
   const query = useQuery(timelineQuery(relatedType, relatedId));
   return (
-    <TabState
-      query={query}
-      isEmpty={(data) => data.items.length === 0}
-      empty={<EmptyState icon={CalendarClock} title={t('leads.timeline.empty')} description={t('leads.timeline.emptyBody')} />}
-    >
+    <div className="flex flex-col gap-4">
+      {/* FR-05.1: logging what happened belongs above the thing it happened to. */}
+      <ComposeBar relatedType={relatedType} relatedId={relatedId} />
+      <TabState
+        query={query}
+        isEmpty={(data) => data.items.length === 0}
+        empty={<EmptyState icon={CalendarClock} title={t('leads.timeline.empty')} description={t('leads.timeline.emptyBody')} />}
+      >
       {(data) => (
         <ol className="flex flex-col" aria-label={t('leads.record.tabs.timeline')}>
           {data.items.map((entry) => {
@@ -183,8 +187,9 @@ export function TimelineTab({ relatedType, relatedId }: { relatedType: RelatedTy
             );
           })}
         </ol>
-      )}
-    </TabState>
+        )}
+      </TabState>
+    </div>
   );
 }
 

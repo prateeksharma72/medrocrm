@@ -26,6 +26,7 @@ import type { MessageKey } from '../../../shared/i18n/messages';
 import { useT } from '../../../shared/i18n/useT';
 import { LEAD_TABS, leadName, leadQuery, scoreHistoryQuery, territoriesQuery, type LeadRecord, type LeadTab } from '../api';
 import { ScoreBar, SlaPill, SourceCell } from '../components/cells';
+import { ApplyPlaybookButton } from '../../activities/components/ApplyPlaybookButton';
 import { ConvertDialog } from '../components/ConvertDialog';
 import { DuplicatesCard } from '../components/DuplicatesCard';
 import { InlineText } from '../components/InlineText';
@@ -89,6 +90,7 @@ export function LeadRecordPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            <ApplyPlaybookButton relatedType="lead" relatedId={lead.id} />
             {can('lead.write') && lead.status !== 'converted' ? (
               <Button
                 variant={lead.status === 'qualified' ? 'primary' : 'secondary'}

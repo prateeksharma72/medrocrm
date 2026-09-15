@@ -53,7 +53,7 @@ part of the integration run.
 Built feature by feature; each row closes with typecheck + lint + its Playwright
 pass green and a commit.
 
-**RESUME AT: feature 6 — Activities & Tasks.**
+**RESUME AT: feature 7 — Quotes.**
 
 | # | Feature | State |
 |---|---|---|
@@ -62,7 +62,7 @@ pass green and a commit.
 | 3 | Leads | **Done** |
 | 4 | Deals (Kanban, record, forecast) | **Done** |
 | 5 | Accounts & Contacts | **Done** |
-| 6 | Activities & Tasks | Not started |
+| 6 | Activities & Tasks | **Done** |
 | 7 | Quotes | Not started |
 | 8 | Dashboards & Reports | Not started |
 | 9 | Notifications | Not started |
@@ -70,6 +70,33 @@ pass green and a commit.
 | 11 | Settings (admin console) | Not started |
 | 12 | Mobile pass | Not started |
 | 13 | E2E golden flows + polish | Not started |
+
+### Feature 6 — Activities & Tasks (`web/src/features/activities`)
+
+- **Compose bar (FR-05.1):** above every record's timeline — Call, Meeting, Note
+  or File — so logging what happened never means leaving the record. It appears
+  on leads, deals, accounts and contacts through the shared timeline tab.
+- **Call logging (FR-05.2):** outcome from the `call_outcome` picklist,
+  direction, duration and notes. Choosing the callback outcome reveals the
+  call-back date in the same form and sends it as `callbackAt`; the server
+  creates the follow-up task, so the promise and the task are one action.
+- **Notes (FR-05.3):** rich text with @mentions resolved from the people
+  directory, and a pin switch. Files go straight to the bucket through a
+  presigned PUT — the only `fetch` in the SPA that is not an API call, and the
+  one place the bearer token must not travel.
+- **My Tasks (FR-05.4):** Overdue, Today, Upcoming and No due date, with an
+  overdue count beside the title, assignee and status filters in the URL, and a
+  drawer for creating or editing a task (priority, due date, assignee, type and
+  an RRULE recurrence). Ticking a task off offers to log the call, meeting or
+  note it stood for, in the same request.
+- **Playbooks (FR-05.5):** an Apply playbook action on lead and deal records,
+  offering only the playbooks that apply to that object, reporting how many
+  tasks it created.
+- **Verification:** web `tsc` and `eslint` clean. Playwright
+  `web/e2e/activities.spec.ts` **5/5** against the real stack: a logged call
+  landing on the timeline with its follow-up task created, a pinned note, My
+  Tasks creating and completing a task with an activity, a playbook applied to a
+  lead, and axe WCAG AA on My Tasks in light and dark.
 
 ### Feature 5 — Accounts & Contacts (`web/src/features/accounts`)
 

@@ -6,6 +6,7 @@ import { ACCOUNT_TABS, AccountRecordPage } from '../features/accounts/pages/Acco
 import { AccountsListPage } from '../features/accounts/pages/AccountsListPage';
 import { CONTACT_TABS, ContactRecordPage } from '../features/accounts/pages/ContactRecordPage';
 import { ContactsListPage } from '../features/accounts/pages/ContactsListPage';
+import { TasksPage } from '../features/activities/pages/TasksPage';
 import { dealQuery, pipelinesWithStagesQuery } from '../features/deals/api';
 import { DEAL_TABS, DealRecordPage } from '../features/deals/pages/DealRecordPage';
 import { DealsPage } from '../features/deals/pages/DealsPage';
@@ -204,6 +205,22 @@ export const contactRecordRoute = createRoute({
   staticData: { title: 'nav.contacts' },
 });
 
+// --- tasks (FR-05.4) -----------------------------------------------------------
+
+export const tasksRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/tasks',
+  validateSearch: (search) =>
+    z
+      .object({
+        assignee: z.string().uuid().optional().catch(undefined),
+        status: z.enum(['open', 'in_progress', 'completed']).optional().catch(undefined),
+      })
+      .parse(search),
+  component: TasksPage,
+  staticData: { title: 'nav.tasks' },
+});
+
 declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     title?: MessageKey;
@@ -227,6 +244,7 @@ export const routeTree = rootRoute.addChildren([
     accountRecordRoute,
     contactsRoute,
     contactRecordRoute,
+    tasksRoute,
   ]),
 ]);
 

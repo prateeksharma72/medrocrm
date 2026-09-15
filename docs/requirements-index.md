@@ -200,6 +200,8 @@ No virus scanning on attachments — deliberately deferred, and the seam is
 `AttachmentService.confirm`. Meetings and demos are logged by hand: FR-05.6's
 calendar sync is on the CUT list.
 
+**Web (feature 6).** The compose bar (call, meeting, note, file), My Tasks and the playbook action are built on these routes: `web/src/features/activities`, covered by `web/e2e/activities.spec.ts` (5 flows). A callback outcome sends `callbackAt` and the server creates the follow-up task; completing a task can log the activity it stood for.
+
 ## FR-06 Communication Hub
 
 | ID | Requirement | Priority | Status |
