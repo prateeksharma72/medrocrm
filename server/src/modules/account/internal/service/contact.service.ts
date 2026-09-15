@@ -462,6 +462,71 @@ export class ContactService {
     return row;
   }
 
+  /**
+   * One contact as the record page needs it: the row, every channel, and the
+   * consent trail behind it (FR-03.7). The trail matters as much as the current
+   * flag — "who said yes, on what basis, and when" is the question an audit asks.
+   */
+  async detail(
+    principal: SecurityPrincipal,
+    contactId: string,
+  ): Promise<
+    ContactRow & {
+      emails: Array<{ email: string; isPrimary: boolean }>;
+      phones: Array<{ e164: string; isPrimary: boolean }>;
+      consent: Array<{
+        channel: string;
+        granted: boolean;
+        basis: string;
+        source: string;
+        note: string | null;
+        occurredAt: Date;
+      }>;
+    }
+  > {
+    const row = await this.get(principal, contactId);
+
+    return this.db.read('contact.detail', async ({ client }) => {
+      const emails = await client.query<{ email: string; is_primary: boolean }>(
+        `SELECT email::text AS email, is_primary FROM contact_email
+          WHERE contact_id = $1 ORDER BY is_primary DESC, email`,
+        [contactId],
+      );
+      const phones = await client.query<{ e164: string; is_primary: boolean }>(
+        `SELECT e164, is_primary FROM contact_phone
+          WHERE contact_id = $1 ORDER BY is_primary DESC, e164`,
+        [contactId],
+      );
+      const consent = await client.query<{
+        channel: string;
+        granted: boolean;
+        basis: string;
+        source: string;
+        note: string | null;
+        occurred_at: Date;
+      }>(
+        `SELECT channel, granted, basis, source, note, occurred_at
+           FROM contact_consent WHERE contact_id = $1
+          ORDER BY occurred_at DESC`,
+        [contactId],
+      );
+
+      return {
+        ...row,
+        emails: emails.rows.map((entry) => ({ email: entry.email, isPrimary: entry.is_primary })),
+        phones: phones.rows.map((entry) => ({ e164: entry.e164, isPrimary: entry.is_primary })),
+        consent: consent.rows.map((entry) => ({
+          channel: entry.channel,
+          granted: entry.granted,
+          basis: entry.basis,
+          source: entry.source,
+          note: entry.note,
+          occurredAt: entry.occurred_at,
+        })),
+      };
+    });
+  }
+
   async list(
     principal: SecurityPrincipal,
     input: ListQueryInput,

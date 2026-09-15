@@ -1,6 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, createRoute, createRouter, Outlet, redirect } from '@tanstack/react-router';
 import { z } from 'zod';
+import { account360Query, contactQuery } from '../features/accounts/api';
+import { ACCOUNT_TABS, AccountRecordPage } from '../features/accounts/pages/AccountRecordPage';
+import { AccountsListPage } from '../features/accounts/pages/AccountsListPage';
+import { CONTACT_TABS, ContactRecordPage } from '../features/accounts/pages/ContactRecordPage';
+import { ContactsListPage } from '../features/accounts/pages/ContactsListPage';
 import { dealQuery, pipelinesWithStagesQuery } from '../features/deals/api';
 import { DEAL_TABS, DealRecordPage } from '../features/deals/pages/DealRecordPage';
 import { DealsPage } from '../features/deals/pages/DealsPage';
@@ -158,6 +163,47 @@ export const forecastRoute = createRoute({
   staticData: { title: 'nav.forecast' },
 });
 
+// --- accounts and contacts (FR-03) ---------------------------------------------
+
+const listSearch = z.object({
+  filter: z.string().max(2000).optional().catch(undefined),
+  sort: z.string().max(120).optional().catch(undefined),
+});
+
+export const accountsRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/accounts',
+  validateSearch: (search) => listSearch.parse(search),
+  component: AccountsListPage,
+  staticData: { title: 'nav.accounts' },
+});
+
+export const accountRecordRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/accounts/$accountId',
+  validateSearch: (search) => z.object({ tab: z.enum(ACCOUNT_TABS).optional().catch(undefined) }).parse(search),
+  loader: ({ context, params }) => context.queryClient.ensureQueryData(account360Query(params.accountId)),
+  component: AccountRecordPage,
+  staticData: { title: 'nav.accounts' },
+});
+
+export const contactsRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/contacts',
+  validateSearch: (search) => listSearch.parse(search),
+  component: ContactsListPage,
+  staticData: { title: 'nav.contacts' },
+});
+
+export const contactRecordRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: '/contacts/$contactId',
+  validateSearch: (search) => z.object({ tab: z.enum(CONTACT_TABS).optional().catch(undefined) }).parse(search),
+  loader: ({ context, params }) => context.queryClient.ensureQueryData(contactQuery(params.contactId)),
+  component: ContactRecordPage,
+  staticData: { title: 'nav.contacts' },
+});
+
 declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     title?: MessageKey;
@@ -169,7 +215,19 @@ declare module '@tanstack/react-router' {
 
 export const routeTree = rootRoute.addChildren([
   authLayout.addChildren([loginRoute, acceptInviteRoute]),
-  appLayout.addChildren([homeRoute, sessionsRoute, leadsRoute, leadRecordRoute, dealsRoute, dealRecordRoute, forecastRoute]),
+  appLayout.addChildren([
+    homeRoute,
+    sessionsRoute,
+    leadsRoute,
+    leadRecordRoute,
+    dealsRoute,
+    dealRecordRoute,
+    forecastRoute,
+    accountsRoute,
+    accountRecordRoute,
+    contactsRoute,
+    contactRecordRoute,
+  ]),
 ]);
 
 export function createAppRouter(queryClient: QueryClient) {

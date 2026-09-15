@@ -79,7 +79,8 @@ export class ContactsController {
     @CurrentUser() principal: SecurityPrincipal,
     @Param('id') id: string,
   ) {
-    return this.contacts.get(principal, id);
+    // The record page needs the channels and the consent trail, not just the row.
+    return this.contacts.detail(principal, id);
   }
 
   @Patch(':id')

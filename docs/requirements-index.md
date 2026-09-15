@@ -123,6 +123,8 @@ which is additive: the account module does not change when a tab appears.
 FR-03.6 names, and the 360 renders it. The project detail the rest of the
 requirement describes is P1 and not built.
 
+**Web (feature 5).** The account list, Account 360, contact list and contact record are built on these routes: `web/src/features/accounts`, covered by `web/e2e/accounts.spec.ts` (6 flows). `GET /contacts/:id` now returns channels and the consent trail. A renewal date on or before the start used to reach the database constraint and answer 500; it is a field-level 400 now.
+
 ## FR-04 Pipelines and Opportunities
 
 | ID | Requirement | Priority | Status |

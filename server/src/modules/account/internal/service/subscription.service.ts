@@ -4,7 +4,7 @@ import { DomainEventType } from '@medro/shared';
 import { AuditWriter } from '../../../../shared-kernel/audit/audit.writer.js';
 import type { TenantTransaction } from '../../../../shared-kernel/db/tenant-db.js';
 import { TenantDb } from '../../../../shared-kernel/db/tenant-db.js';
-import { ConflictError, NotFoundError } from '../../../../shared-kernel/errors/problem.js';
+import { ConflictError, NotFoundError, ValidationError } from '../../../../shared-kernel/errors/problem.js';
 import { newId, type Uuid } from '../../../../shared-kernel/ids/uuidv7.js';
 import { publish } from '../../../../shared-kernel/outbox/publish.js';
 import type { SecurityPrincipal } from '../../../../shared-kernel/security/principal.js';
@@ -64,6 +64,22 @@ export interface SubscriptionRow {
   ownerId: string | null;
 }
 
+/**
+ * `chk_subscription_dates` says a renewal must be after the start. Checked here
+ * too, because reaching the constraint turns a typo into a 500 — the caller
+ * deserves the field name and a sentence instead (NFR-04).
+ */
+function assertRenewalAfterStart(startDate: string, renewalDate: string): void {
+  if (renewalDate > startDate) return;
+  throw new ValidationError([
+    {
+      field: 'renewalDate',
+      code: 'renewal_not_after_start',
+      detail: `The renewal date must be after the start date (${startDate}).`,
+    },
+  ]);
+}
+
 @Injectable()
 export class SubscriptionService {
   constructor(
@@ -113,6 +129,7 @@ export class SubscriptionService {
       input.foundingPartner ?? false,
     );
     const renewalDate = input.renewalDate ?? defaultRenewalDate(input.startDate);
+    assertRenewalAfterStart(input.startDate, renewalDate);
 
     return this.db.transaction('subscription.create', async (tx) => {
       const existing = await tx.client.query(
@@ -207,6 +224,8 @@ export class SubscriptionService {
 
     const before = await this.byId(subscriptionId);
     if (!before) throw new NotFoundError('Subscription', subscriptionId);
+
+    if (patch.renewalDate) assertRenewalAfterStart(before.startDate, patch.renewalDate);
 
     const employeeCount = patch.employeeCount ?? before.employeeCount;
     const foundingPartner = patch.foundingPartner ?? before.foundingPartner;

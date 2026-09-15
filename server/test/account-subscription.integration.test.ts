@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DomainEventType, type DomainEventEnvelope } from '@medro/shared';
 import { newId, type Uuid } from '../src/shared-kernel/ids/uuidv7.js';
 import type { SecurityPrincipal } from '../src/shared-kernel/security/principal.js';
+import { ValidationError } from '../src/shared-kernel/errors/problem.js';
 import { PRICING } from '../src/modules/account/internal/domain/pricing.js';
 import { asSuperuser, asUser, ROLE, seedUser } from './support/identity-fixture.js';
 import {
@@ -218,6 +219,40 @@ describe('account: subscriptions, renewals and the 360 view', () => {
       h.subscriptions.byId(created.subscriptionId),
     );
     expect(row?.renewalDate).toBe('2027-03-15');
+  });
+
+  it('FR-03.5 / NFR-04: a renewal date on or before the start is a field error, not a 500', async () => {
+    const accountId = await newAccount('Same Day Co');
+
+    await expect(
+      asUser(manager, () =>
+        h.subscriptions.create(principal, {
+          accountId,
+          plan: 'growth',
+          employeeCount: 60,
+          startDate: '2026-03-15',
+          renewalDate: '2026-03-15',
+        }),
+      ),
+      // Without this check the database constraint answers instead, and the
+      // caller gets "internal server error" for a date they typed.
+    ).rejects.toThrow(ValidationError);
+  });
+
+  it('FR-03.5 / NFR-04: moving a renewal back before the start is refused the same way', async () => {
+    const accountId = await newAccount('Back Date Co');
+    const created = await asUser(manager, () =>
+      h.subscriptions.create(principal, {
+        accountId,
+        plan: 'growth',
+        employeeCount: 60,
+        startDate: '2026-03-15',
+      }),
+    );
+
+    await expect(
+      asUser(manager, () => h.subscriptions.update(principal, created.subscriptionId, { renewalDate: '2026-01-01' })),
+    ).rejects.toThrow(ValidationError);
   });
 
   // --- FR-03.5 the renewal pipeline ---------------------------------------

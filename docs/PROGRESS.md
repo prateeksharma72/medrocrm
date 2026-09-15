@@ -53,7 +53,7 @@ part of the integration run.
 Built feature by feature; each row closes with typecheck + lint + its Playwright
 pass green and a commit.
 
-**RESUME AT: feature 5 — Accounts & Contacts.**
+**RESUME AT: feature 6 — Activities & Tasks.**
 
 | # | Feature | State |
 |---|---|---|
@@ -61,7 +61,7 @@ pass green and a commit.
 | 2 | App shell, auth, API plumbing, FieldRenderer | **Done** |
 | 3 | Leads | **Done** |
 | 4 | Deals (Kanban, record, forecast) | **Done** |
-| 5 | Accounts & Contacts | Not started |
+| 5 | Accounts & Contacts | **Done** |
 | 6 | Activities & Tasks | Not started |
 | 7 | Quotes | Not started |
 | 8 | Dashboards & Reports | Not started |
@@ -70,6 +70,38 @@ pass green and a commit.
 | 11 | Settings (admin console) | Not started |
 | 12 | Mobile pass | Not started |
 | 13 | E2E golden flows + polish | Not started |
+
+### Feature 5 — Accounts & Contacts (`web/src/features/accounts`)
+
+- **Account list (FR-03.1):** the same filter DSL, sort and keyset pagination as
+  every other list, with type, industry, employees, health and owner columns.
+- **Account 360 (FR-03.3):** one read (`?view=full`) gives the account, its
+  domains, contacts, subscription, hierarchy and every registered panel, so the
+  tabs — Overview, Contacts, Deals, Timeline, Tasks, Subscription, Files — come
+  from one request rather than seven. Name, industry, website and type edit in
+  place; child accounts and the rolled-up open pipeline sit in the rail.
+- **Subscription (FR-03.5):** plan, headcount, status and renewal. The headcount
+  is priced live from the price book as it is typed (`/subscriptions/quote`), so
+  the volume break is visible before saving, and the renewal shows as a
+  countdown — amber inside 30 days, red once past. Founding Partner is a badge,
+  set once at creation.
+- **Contacts (FR-03.2, FR-03.7):** the list says which channels each contact
+  allows; the record shows every email and phone, and consent is *recorded*
+  rather than toggled — flipping a channel asks for the lawful basis and the
+  source, and the history stays on the record. An unsubscribe shows as a badge.
+- **Backend:** `GET /contacts/:id` now returns the contact's emails, phones and
+  consent history (the trail is what FR-03.7 asks to keep).
+- **Bug fix this feature exposed:** creating or updating a subscription with a
+  renewal date on or before the start reached the database constraint and came
+  back as a 500. It is now a field-level 400 naming `renewalDate`, and the form
+  shows it inline instead of a toast that fades
+  (`account-subscription.integration.test.ts`, 20/20).
+- **Verification:** web `tsc` and `eslint` clean, server `tsc` and `eslint`
+  clean. Playwright `web/e2e/accounts.spec.ts` **6/6** against the real stack:
+  filtering into a record, the 360 view with contacts, deals and the child
+  roll-up, a subscription priced live and saved with its countdown, consent
+  recorded with a basis and kept as history, the contact list's reachable-by
+  column, and axe WCAG AA on the list, the 360 view and a contact record.
 
 ### Feature 4 — Deals (`web/src/features/deals`)
 
