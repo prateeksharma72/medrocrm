@@ -18,6 +18,8 @@ export const en = {
   'nav.collapse': 'Collapse navigation',
   'nav.main': 'Main navigation',
   'nav.skip': 'Skip to content',
+  'nav.tabs': 'Sections',
+  'nav.more': 'More',
 
   'topbar.search': 'Search…',
   'topbar.searchShortcut': 'Search and commands',
@@ -101,6 +103,7 @@ export const en = {
 
   'leads.title': 'Leads',
   'leads.new': 'New lead',
+  'leads.loadMore': 'Load more',
   'leads.views.label': 'Views',
   'leads.views.save': 'Save view',
   'leads.views.name': 'View name',

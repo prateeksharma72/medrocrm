@@ -53,7 +53,7 @@ part of the integration run.
 Built feature by feature; each row closes with typecheck + lint + its Playwright
 pass green and a commit.
 
-**RESUME AT: feature 12 — Mobile pass.**
+**RESUME AT: feature 13 — E2E golden flows + polish.**
 
 | # | Feature | State |
 |---|---|---|
@@ -68,8 +68,25 @@ pass green and a commit.
 | 9 | Notifications | **Done** |
 | 10 | Search | **Done** |
 | 11 | Settings (admin console) | **Done** |
-| 12 | Mobile pass | Not started |
+| 12 | Mobile pass | **Done** |
 | 13 | E2E golden flows + polish | Not started |
+
+### Feature 12 — Mobile pass
+
+- **Bottom tabs (FR-15.1):** below `md` the rail is gone, so the first four
+  navigation items become bottom tabs, with More opening the command palette —
+  everything else, including settings and sign-out, is already in there.
+- **Leads as cards:** an eight-column grid does not fit a 390px screen, so the
+  leads list renders one card per lead (name, company, status, score, SLA,
+  owner) with a Load more button. The switch is a media query on the design
+  system's `md` token, not a second hidden copy of the list — rendering both
+  would duplicate every accessible name on the page.
+- **No sideways scroll:** the shell main and the deal board ancestors carry
+  `min-w-0`, and the Kanban scroller is now its own containing block — the
+  `sr-only` labels inside it were positioned against the page and stretched the
+  document to 1415px at phone width.
+- Covered by `web/e2e/mobile.spec.ts` (4 flows at 390x844, including axe and a
+  no-horizontal-scroll check on home, deals, tasks and quotes).
 
 ### Feature 11 — Settings (`web/src/features/settings`)
 

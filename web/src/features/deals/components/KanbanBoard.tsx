@@ -50,7 +50,7 @@ export function KanbanBoard({
 
   if (loading && !board) {
     return (
-      <div className="flex h-full gap-3 overflow-x-auto p-4">
+      <div className="relative flex h-full gap-3 overflow-x-auto p-4">
         {Array.from({ length: 5 }, (_, index) => (
           <div key={index} className="flex w-72 shrink-0 flex-col gap-2">
             <Skeleton className="h-10" />
@@ -78,7 +78,7 @@ export function KanbanBoard({
         },
       }}
     >
-      <div className="flex h-full gap-3 overflow-x-auto p-4" role="list" aria-label={t('deals.board')}>
+      <div className="relative flex h-full gap-3 overflow-x-auto p-4" role="list" aria-label={t('deals.board')}>
         {(board?.columns ?? []).map((column) => (
           <Column key={column.stageId} column={column} stages={stages} onMove={onMove} />
         ))}

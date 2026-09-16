@@ -1,7 +1,7 @@
 import { CommandPalette, IconButton, Kbd, Tooltip, cn, useCommandPaletteShortcut, type CommandItem } from '@medro/design-system';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useMatches, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
-import { ArrowRight, LogOut, MonitorSmartphone, Moon, PanelLeftClose, PanelLeftOpen, Rows3, Search } from 'lucide-react';
+import { ArrowRight, LogOut, MonitorSmartphone, Moon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Rows3, Search } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MIN_QUERY, SEARCH_TYPES, SEARCH_TYPE_ICON, SEARCH_TYPE_LABEL, hitHref, searchQuery } from '../../features/search/api';
 import { useMe } from '../../shared/auth/me';
@@ -187,9 +187,39 @@ export function AppShell() {
           <NotificationBell />
           <UserMenu />
         </header>
-        <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col overflow-auto outline-none">
+        <main id="main" tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto outline-none">
           <Outlet />
         </main>
+
+        {/* FR-15.1: below md the rail is gone, so navigation lives in bottom tabs. */}
+        <nav aria-label={t('nav.tabs')} className="flex shrink-0 items-stretch gap-1 border-t border-line bg-surface px-2 py-1 md:hidden">
+          {nav.slice(0, 4).map((item) => {
+            const active = item.to === '/' ? pathname === '/' : pathname.startsWith(item.to);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.key}
+                to={item.to}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'flex flex-1 flex-col items-center gap-0.5 rounded-md px-1 py-1.5 text-xs font-medium transition-colors duration-fast',
+                  active ? 'bg-selected text-fg-link' : 'text-fg-secondary',
+                )}
+              >
+                <Icon className="size-5" strokeWidth={1.75} aria-hidden />
+                <span className="truncate">{t(item.label)}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="flex flex-1 flex-col items-center gap-0.5 rounded-md px-1 py-1.5 text-xs font-medium text-fg-secondary"
+          >
+            <MoreHorizontal className="size-5" aria-hidden />
+            <span>{t('nav.more')}</span>
+          </button>
+        </nav>
       </div>
 
       <CommandPalette

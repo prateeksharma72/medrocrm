@@ -22,6 +22,7 @@ import { Download, Inbox, Plus, Save, SearchX, Tag, Trash2, UserPlus, CircleDot 
 import { useMemo, useState, type ComponentProps } from 'react';
 import { describeError } from '../../../shared/api/client';
 import { useCan, useMe, type Me } from '../../../shared/auth/me';
+import { useIsCompact } from '../../../shared/hooks/useMediaQuery';
 import { useT } from '../../../shared/i18n/useT';
 import {
   LEAD_STATUSES,
@@ -36,6 +37,7 @@ import {
   type LeadStatus,
 } from '../api';
 import { LeadStatusPill, OwnerCell, STATUS_LABEL, ScoreBar, SlaPill, SourceCell } from '../components/cells';
+import { LeadCards } from '../components/LeadCards';
 import { CellTextEditor } from '../components/InlineText';
 import { LeadQuickView } from '../components/LeadQuickView';
 import { QuickCreateSheet } from '../components/QuickCreateSheet';
@@ -100,6 +102,8 @@ export function LeadsListPage() {
   const exportLeads = useExportLeads();
 
   const canEdit = can('lead.write');
+  // Below md the grid becomes cards: eight columns do not fit a phone.
+  const compact = useIsCompact();
 
   const filterFields = useMemo<ComponentProps<typeof FilterBar>['fields']>(
     () => [
@@ -254,6 +258,15 @@ export function LeadsListPage() {
               onRetry={() => void list.refetch()}
             />
           </div>
+        ) : compact ? (
+          <LeadCards
+            rows={rows}
+            loading={list.isPending}
+            hasMore={Boolean(list.hasNextPage)}
+            loadingMore={list.isFetchingNextPage}
+            onLoadMore={() => void list.fetchNextPage()}
+            onOpen={(lead) => setSearch({ lead: lead.id })}
+          />
         ) : (
           <DataTable
             className="min-h-0 flex-1"

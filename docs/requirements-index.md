@@ -370,6 +370,8 @@ disagree with the first, and the audit log is the copy with no UPDATE grant.
 
 ## FR-15 Mobile and Accessibility
 
+**Web (feature 12).** The phone layout is built on the same routes: bottom tabs replace the rail below `md`, the leads list becomes cards, and no page scrolls sideways at 390px. Covered by `web/e2e/mobile.spec.ts` (4 flows), with axe on every feature suite in light and dark.
+
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
 | FR-15.1 | Responsive web + installable PWA with offline read and queued activity logging | P0 | TODO |

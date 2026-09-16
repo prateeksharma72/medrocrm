@@ -145,7 +145,7 @@ export function DealsPage() {
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex flex-col gap-3 border-b border-line bg-surface px-6 pb-3 pt-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-xl font-semibold text-fg">{t('deals.title')}</h1>
@@ -213,7 +213,7 @@ export function DealsPage() {
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {view === 'board' ? (
           board.isError ? (
             <BoardError error={board.error} retry={() => void board.refetch()} />
