@@ -4,7 +4,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTool
 import { useT } from '../../../shared/i18n/useT';
 import { compactMoney, money } from '../../deals/api';
 import type { CsmDashboard } from '../api';
-import { EmptyNote, StatTile, axisTick, gridStroke, hoverFill, palette, tooltipStyle } from './charts';
+import { ChartLegend, EmptyNote, StatTile, axisProps, barChartProps, barProps, chartCursor, glassTooltip, gridProps, palette } from './charts';
 
 /** FR-09.1 CSM: the MedroWorks trial funnel, renewals due in 90 days and subscription health. */
 export function CsmDashboardView({ data }: { data: CsmDashboard }) {
@@ -38,14 +38,15 @@ export function CsmDashboardView({ data }: { data: CsmDashboard }) {
           ) : (
             <div className="h-72 px-2 pb-4">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={funnel.stages} margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
-                  <CartesianGrid stroke={gridStroke} vertical={false} />
-                  <XAxis dataKey="stage" tickLine={false} axisLine={false} tick={axisTick} interval={0} />
-                  <YAxis tickLine={false} axisLine={false} width={40} tick={axisTick} allowDecimals={false} />
-                  <ChartTooltip cursor={{ fill: hoverFill }} contentStyle={tooltipStyle} />
-                  <Bar dataKey="deals" name={t('dashboard.series.deals')} fill={palette['1']} radius={[4, 4, 0, 0]} />
+                <BarChart data={funnel.stages} margin={{ top: 8, right: 8, bottom: 8, left: 8 }} {...barChartProps}>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis dataKey="stage" {...axisProps} interval={0} />
+                  <YAxis {...axisProps} width={40} allowDecimals={false} />
+                  <ChartTooltip cursor={chartCursor} content={glassTooltip((value) => value.toLocaleString('en-IN'))} />
+                  <Bar dataKey="deals" name={t('dashboard.series.deals')} fill={palette['1']} {...barProps} />
                 </BarChart>
               </ResponsiveContainer>
+              <ChartLegend items={[{ name: t('dashboard.series.deals'), color: palette['1'] }]} />
             </div>
           )}
         </Card>

@@ -1,7 +1,7 @@
 import { Avatar, Menu, type MenuItem } from '@medro/design-system';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigate, type UseNavigateResult } from '@tanstack/react-router';
-import { BellRing, LogOut, MonitorSmartphone } from 'lucide-react';
+import { BellRing, ChevronDown, LogOut, MonitorSmartphone } from 'lucide-react';
 import { api } from '../../shared/api/client';
 import { useMe } from '../../shared/auth/me';
 import { tokenStore } from '../../shared/auth/tokens';
@@ -51,8 +51,14 @@ export function UserMenu() {
       }
       items={items}
       trigger={
-        <button type="button" aria-label={t('user.menu')} className="rounded-full outline-offset-2">
+        <button
+          type="button"
+          aria-label={t('user.menu')}
+          className="glass-1 flex h-control items-center gap-2 rounded-full pl-1.5 pr-3 text-sm font-medium text-fg transition-colors duration-fast hover:bg-surface/75"
+        >
           <Avatar name={me.user.fullName} size="md" />
+          <span className="hidden max-w-32 truncate sm:block">{me.user.fullName}</span>
+          <ChevronDown className="size-4 shrink-0 text-fg-muted" aria-hidden />
         </button>
       }
     />

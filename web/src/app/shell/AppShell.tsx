@@ -1,4 +1,4 @@
-import { CommandPalette, IconButton, Kbd, Tooltip, cn, useCommandPaletteShortcut, type CommandItem } from '@medro/design-system';
+import { CanvasBackdrop, CommandPalette, IconButton, Kbd, Tooltip, cn, useCommandPaletteShortcut, type CommandItem } from '@medro/design-system';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useMatches, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { ArrowRight, LogOut, MonitorSmartphone, Moon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Rows3, Search } from 'lucide-react';
@@ -133,7 +133,8 @@ export function AppShell() {
   );
 
   return (
-    <div className="flex h-screen overflow-hidden bg-canvas text-fg">
+    <div className="flex h-screen gap-4 overflow-hidden p-4 text-fg">
+      <CanvasBackdrop />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-command focus:rounded-md focus:bg-surface focus:px-3 focus:py-2">
         {t('nav.skip')}
       </a>
@@ -141,22 +142,22 @@ export function AppShell() {
       <nav
         aria-label={t('nav.main')}
         className={cn(
-          'hidden shrink-0 flex-col border-r border-line bg-surface transition-[width] duration-base ease-out md:flex',
+          'glass-1 hidden shrink-0 flex-col overflow-hidden transition-[width] duration-base ease-out md:flex',
           expanded ? 'w-nav' : 'w-rail',
         )}
       >
-        <div className={cn('flex h-topbar items-center gap-2 border-b border-line', expanded ? 'px-3' : 'justify-center')}>
-          <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-md bg-action text-sm font-semibold text-action-on">
+        <div className={cn('flex h-topbar items-center gap-2.5', expanded ? 'px-4' : 'justify-center')}>
+          <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-action text-sm font-semibold text-action-on shadow-sm">
             M
           </span>
           {expanded ? <span className="truncate text-base font-semibold">{t('app.name')}</span> : null}
         </div>
-        <ul className="flex flex-1 flex-col gap-0.5 p-2">
+        <ul className="flex flex-1 flex-col gap-1 p-3">
           {nav.map((item) => (
             <NavLink key={item.key} item={item} expanded={expanded} active={item.to === '/' ? pathname === '/' : pathname.startsWith(item.to)} label={t(item.label)} />
           ))}
         </ul>
-        <ul className="flex flex-col gap-0.5 border-t border-line p-2">
+        <ul className="flex flex-col gap-1 p-3">
           {footer.map((item) => (
             <NavLink key={item.key} item={item} expanded={expanded} active={pathname.startsWith('/settings')} label={t(item.label)} />
           ))}
@@ -171,28 +172,30 @@ export function AppShell() {
         </ul>
       </nav>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-topbar shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
-          <h2 className="min-w-0 truncate text-base font-semibold">{titleKey ? t(titleKey) : null}</h2>
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <header className="flex h-topbar shrink-0 items-center gap-3">
+          <h2 className="sr-only">{titleKey ? t(titleKey) : null}</h2>
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
             aria-label={t('topbar.searchShortcut')}
-            className="ml-auto flex h-8 w-64 max-w-[40vw] items-center gap-2 rounded-md border border-line bg-canvas px-2.5 text-sm text-fg-muted transition-colors duration-fast hover:border-line-strong"
+            className="glass-1 flex h-control min-w-0 max-w-3xl flex-1 items-center gap-2.5 rounded-full px-4 text-sm text-fg-muted transition-colors duration-fast hover:bg-surface/75"
           >
             <Search className="size-4" aria-hidden />
             <span className="flex-1 text-left">{t('topbar.search')}</span>
             <Kbd>Ctrl K</Kbd>
           </button>
-          <NotificationBell />
-          <UserMenu />
+          <div className="ml-auto flex items-center gap-2">
+            <NotificationBell />
+            <UserMenu />
+          </div>
         </header>
         <main id="main" tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto outline-none">
           <Outlet />
         </main>
 
         {/* FR-15.1: below md the rail is gone, so navigation lives in bottom tabs. */}
-        <nav aria-label={t('nav.tabs')} className="flex shrink-0 items-stretch gap-1 border-t border-line bg-surface px-2 py-1 md:hidden">
+        <nav aria-label={t('nav.tabs')} className="glass-1 flex shrink-0 items-stretch gap-1 px-2 py-1.5 md:hidden">
           {nav.slice(0, 4).map((item) => {
             const active = item.to === '/' ? pathname === '/' : pathname.startsWith(item.to);
             const Icon = item.icon;
@@ -245,8 +248,8 @@ function NavLink({ item, expanded, active, label }: { item: NavItem; expanded: b
       to={item.to}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex h-9 items-center gap-2.5 rounded-md text-sm font-medium transition-colors duration-fast',
-        expanded ? 'px-2.5' : 'justify-center',
+        'flex h-control items-center gap-3 rounded-lg text-sm font-medium transition-colors duration-fast',
+        expanded ? 'px-3' : 'justify-center',
         active ? 'bg-selected text-fg-link' : 'text-fg-secondary hover:bg-hover hover:text-fg',
       )}
     >

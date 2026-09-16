@@ -1,4 +1,4 @@
-import { Badge, Button, Card, EmptyState, ErrorState, Skeleton, cn } from '@medro/design-system';
+import { Badge, Button, Card, EmptyState, ErrorState, Segmented, Skeleton } from '@medro/design-system';
 import { useQuery } from '@tanstack/react-query';
 import { Link as RouterLink, getRouteApi } from '@tanstack/react-router';
 import { BellOff, Settings2 } from 'lucide-react';
@@ -26,31 +26,18 @@ export function NotificationsPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-6 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-2 pt-6">
         <div className="flex items-center gap-3">
-          <h1 className="text-xl font-semibold text-fg">{t('notifications.title')}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('notifications.title')}</h1>
           {unread > 0 ? <Badge tone="info">{t('notifications.unreadCount', { count: unread })}</Badge> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label={t('notifications.show')} className="flex gap-0.5 rounded-md border border-line p-0.5">
-            {filters.map(([key, label]) => {
-              const active = (key === 'unread') === unreadOnly;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => void navigate({ search: key === 'unread' ? { show: 'unread' } : {}, replace: true })}
-                  className={cn(
-                    'h-8 rounded-md px-3 text-sm font-medium transition-colors duration-fast',
-                    active ? 'bg-selected text-fg-link' : 'text-fg-secondary hover:bg-hover hover:text-fg',
-                  )}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
+          <Segmented
+            label={t('notifications.show')}
+            value={unreadOnly ? 'unread' : 'all'}
+            onChange={(key) => void navigate({ search: key === 'unread' ? { show: 'unread' } : {}, replace: true })}
+            options={filters.map(([key, label]) => ({ value: key, label }))}
+          />
           <Button disabled={unread === 0} onClick={() => markRead.mutate({ all: true })}>
             {t('notifications.markAllRead')}
           </Button>

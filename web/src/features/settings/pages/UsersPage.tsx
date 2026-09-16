@@ -88,7 +88,7 @@ export function UsersPage() {
     <div className="flex flex-col gap-6 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-fg">{t('settings.users.title')}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('settings.users.title')}</h1>
           <p className="mt-1 text-sm text-fg-muted">{t('settings.users.help')}</p>
         </div>
         <Button variant="primary" leadingIcon={UserPlus} onClick={() => setInviting(true)}>

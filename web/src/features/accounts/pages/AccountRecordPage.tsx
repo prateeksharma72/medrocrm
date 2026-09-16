@@ -58,12 +58,12 @@ export function AccountRecordPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-col gap-3 border-b border-line bg-surface px-6 py-4">
+      <header className="flex flex-col gap-3 glass-1 mx-4 mt-4 px-5 py-4">
         <Breadcrumb items={[{ label: t('accounts.title'), onClick: () => void navigate({ to: '/accounts', search: {} }) }, { label: account.name }]} />
 
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold text-fg">
+            <h1 className="text-3xl font-semibold tracking-tight text-fg">
               <InlineText
                 value={account.name}
                 label={t('accounts.col.name')}
@@ -74,7 +74,7 @@ export function AccountRecordPage() {
             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-fg-muted">
               <Badge tone={account.type === 'customer' ? 'success' : 'neutral'}>{t(`accounts.type.${account.type}`)}</Badge>
               {account.industry ? <span>{account.industry}</span> : null}
-              {view.domains.length > 0 ? <span className="font-mono text-xs">{view.domains[0]}</span> : null}
+              {view.domains.length > 0 ? <span className="tabular text-xs">{view.domains[0]}</span> : null}
             </p>
           </div>
           <div className="flex items-center gap-4 text-sm">
@@ -146,7 +146,7 @@ export function AccountRecordPage() {
                 <dt className="py-1.5 text-fg-muted">{t('accounts.col.territory')}</dt>
                 <dd className="py-1.5 text-fg">{territory ? `${territory.name} (${territory.code})` : t('common.none')}</dd>
                 <dt className="py-1.5 text-fg-muted">{t('accounts.domains')}</dt>
-                <dd className="py-1.5 font-mono text-xs text-fg">{view.domains.join(', ') || t('common.none')}</dd>
+                <dd className="py-1.5 tabular text-xs text-fg">{view.domains.join(', ') || t('common.none')}</dd>
               </dl>
             </Card>
           </TabsContent>

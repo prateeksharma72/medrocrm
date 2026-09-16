@@ -45,11 +45,11 @@ export function NotificationBell() {
         <button
           type="button"
           aria-label={t('notifications.open', { count: unread })}
-          className="relative flex size-8 items-center justify-center rounded-md text-fg-secondary transition-colors duration-fast hover:bg-hover hover:text-fg"
+          className="glass-1 relative flex size-control items-center justify-center rounded-full text-fg-secondary transition-colors duration-fast hover:bg-surface/75 hover:text-fg"
         >
           <Bell className="size-4" strokeWidth={1.75} aria-hidden />
           {unread > 0 ? (
-            <span className="tabular absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-xs font-semibold leading-none text-action-on" aria-hidden>
+            <span className="tabular absolute -right-0.5 -top-0.5 flex min-w-[1.125rem] items-center justify-center rounded-full bg-danger px-1 py-0.5 text-[0.625rem] font-semibold leading-none text-action-on ring-2 ring-surface" aria-hidden>
               {unread > 99 ? '99+' : unread}
             </span>
           ) : null}
@@ -77,7 +77,7 @@ export function NotificationBell() {
           ) : (
             groupByDay(recent.data?.items ?? []).map(([group, items]) => (
               <section key={group} aria-label={group}>
-                <h3 className="sticky top-0 bg-surface px-3 pb-1 pt-2 text-xs font-medium text-fg-muted">
+                <h3 className="glass-sticky sticky top-0 px-3 pb-1 pt-2 text-xs font-medium text-fg-secondary">
                   {group === 'today' ? t('notifications.today') : group === 'yesterday' ? t('notifications.yesterday') : t.date(items[0]!.createdAt, { day: 'numeric', month: 'short' })}
                 </h3>
                 <ul>

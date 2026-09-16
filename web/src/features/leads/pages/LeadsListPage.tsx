@@ -7,9 +7,15 @@ import {
   DialogContent,
   EmptyState,
   ErrorState,
+  Avatar,
   FilterBar,
+  parseFilterDsl,
+  serializeFilterDsl,
   FormField,
   Input,
+  Menu,
+  PageHeader,
+  SegmentedControl,
   Select,
   cn,
   type ColumnDef,
@@ -18,7 +24,7 @@ import {
 } from '@medro/design-system';
 import { useInfiniteQuery, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { Download, Inbox, Plus, Save, SearchX, Tag, Trash2, UserPlus, CircleDot } from 'lucide-react';
+import { Download, Inbox, MoreHorizontal, Plus, Save, SearchX, Tag, Trash2, UserPlus, CircleDot } from 'lucide-react';
 import { useMemo, useState, type ComponentProps } from 'react';
 import { describeError } from '../../../shared/api/client';
 import { useCan, useMe, type Me } from '../../../shared/auth/me';
@@ -138,38 +144,78 @@ export function LeadsListPage() {
       {
         id: 'name',
         header: t('leads.col.name'),
-        size: 220,
+        size: 195,
         enableSorting: false,
-        cell: ({ row }) => <span className="truncate font-medium text-fg">{leadName(row.original)}</span>,
+        cell: ({ row }) => (
+          <span className="flex min-w-0 items-center gap-2.5">
+            <Avatar name={leadName(row.original)} size="sm" />
+            <span className="truncate font-medium text-fg">{leadName(row.original)}</span>
+          </span>
+        ),
       },
       {
         id: 'company',
         accessorKey: 'company',
         header: t('leads.col.company'),
-        size: 200,
+        size: 155,
         cell: ({ row }) => <span className="truncate text-fg-secondary">{row.original.company ?? t('common.none')}</span>,
         ...(canEdit
           ? { meta: { editor: ({ value, commit, cancel }) => <CellTextEditor value={value} label={t('leads.col.company')} commit={commit} cancel={cancel} /> } }
           : {}),
       },
-      { id: 'status', accessorKey: 'status', header: t('leads.col.status'), size: 130, cell: ({ row }) => <LeadStatusPill status={row.original.status} /> },
-      { id: 'score', accessorKey: 'score', header: t('leads.col.score'), size: 120, cell: ({ row }) => <ScoreBar score={row.original.score} /> },
-      { id: 'sla', accessorKey: 'slaDueAt', header: t('leads.col.sla'), size: 140, cell: ({ row }) => <SlaPill lead={row.original} /> },
-      { id: 'source', header: t('leads.col.source'), size: 170, enableSorting: false, cell: ({ row }) => <SourceCell sourceId={row.original.sourceId} /> },
-      { id: 'owner', header: t('leads.col.owner'), size: 170, enableSorting: false, cell: ({ row }) => <OwnerCell ownerId={row.original.ownerId} /> },
+      { id: 'status', accessorKey: 'status', header: t('leads.col.status'), size: 110, cell: ({ row }) => <LeadStatusPill status={row.original.status} /> },
+      { id: 'score', accessorKey: 'score', header: t('leads.col.score'), size: 100, cell: ({ row }) => <ScoreBar score={row.original.score} /> },
+      { id: 'sla', accessorKey: 'slaDueAt', header: t('leads.col.sla'), size: 110, cell: ({ row }) => <SlaPill lead={row.original} /> },
+      { id: 'source', header: t('leads.col.source'), size: 105, enableSorting: false, cell: ({ row }) => <SourceCell sourceId={row.original.sourceId} /> },
+      { id: 'owner', header: t('leads.col.owner'), size: 145, enableSorting: false, cell: ({ row }) => <OwnerCell ownerId={row.original.ownerId} /> },
       {
         id: 'created',
         accessorKey: 'createdAt',
         header: t('leads.col.created'),
-        size: 120,
+        size: 110,
         meta: { numeric: true },
-        cell: ({ row }) => <span className="text-fg-muted">{t.relative(row.original.createdAt)}</span>,
+        cell: ({ row }) => <span className="truncate whitespace-nowrap text-fg-muted">{t.relative(row.original.createdAt)}</span>,
+      },
+      {
+        id: 'actions',
+        header: '',
+        size: 48,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <Menu
+            label={t('leads.row.actions')}
+            items={[
+              { key: 'open', label: t('common.open'), onSelect: () => setSearch({ lead: row.original.id }) },
+              { key: 'record', label: t('leads.row.openRecord'), onSelect: () => void navigate({ to: '/leads/$leadId', params: { leadId: row.original.id } }) },
+            ]}
+            trigger={
+              <button
+                type="button"
+                aria-label={t('leads.row.actionsFor', { name: leadName(row.original) })}
+                className="flex size-8 items-center justify-center rounded-lg text-fg-muted transition-colors duration-fast hover:bg-hover hover:text-fg"
+              >
+                <MoreHorizontal className="size-4" aria-hidden />
+              </button>
+            }
+          />
+        ),
       },
     ],
-    [t, canEdit],
+    [t, canEdit, navigate],
   );
 
   const setSearch = (patch: Partial<typeof search>) => void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
+
+  // The quick dropdowns and the chips edit the same DSL, so the URL stays the
+  // single source of truth for what the list is showing.
+  const clauses = useMemo(() => parseFilterDsl(filter), [filter]);
+  const clauseValue = (field: string) => clauses.find((clause) => clause.field === field && clause.operator === 'eq')?.value;
+  const setClause = (field: string, value: string | undefined) => {
+    const rest = clauses.filter((clause) => !(clause.field === field && clause.operator === 'eq'));
+    const next = value ? [...rest, { field, operator: 'eq' as const, value }] : rest;
+    setSelection({});
+    setSearch({ filter: serializeFilterDsl(next) });
+  };
 
   const onSortingChange = (updater: SortingState | ((old: SortingState) => SortingState)) => {
     const next = typeof updater === 'function' ? updater(toSorting(sort)) : updater;
@@ -183,11 +229,12 @@ export function LeadsListPage() {
   const hasAnyFilter = filter !== '';
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-col gap-3 border-b border-line bg-surface px-6 pb-3 pt-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-xl font-semibold text-fg">{t('leads.title')}</h1>
-          <div className="flex items-center gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 p-6">
+      <PageHeader
+        title={t('leads.title')}
+        description={t('leads.subtitle')}
+        actions={
+          <>
             {can('export.bulk') ? (
               <Button size="sm" leadingIcon={Download} loading={exportLeads.isPending} onClick={() => exportLeads.mutate()}>
                 {t('leads.bulk.export')}
@@ -198,10 +245,11 @@ export function LeadsListPage() {
                 {t('leads.new')}
               </Button>
             ) : null}
-          </div>
-        </div>
+          </>
+        }
+      />
 
-        <div role="tablist" aria-label={t('leads.views.label')} className="-mx-1 flex items-center gap-1 overflow-x-auto px-1">
+      <SegmentedControl label={t('leads.views.label')}>
           {views.map((view) => {
             const active = view.key === activeView?.key;
             return (
@@ -215,7 +263,7 @@ export function LeadsListPage() {
                   void navigate({ search: { view: view.key } });
                 }}
                 className={cn(
-                  'flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors duration-fast',
+                  'flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors duration-fast',
                   active ? 'bg-selected text-fg-link' : 'text-fg-secondary hover:bg-hover hover:text-fg',
                 )}
               >
@@ -224,11 +272,40 @@ export function LeadsListPage() {
               </button>
             );
           })}
-        </div>
+      </SegmentedControl>
 
-        <FilterBar
-          fields={filterFields}
-          value={filter}
+      <FilterBar
+        fields={filterFields}
+        value={filter}
+        search={{
+          label: t('leads.filter.search'),
+          placeholder: t('leads.filter.searchPlaceholder'),
+          value: clauseValue('company') ?? '',
+          onChange: (next) => setClause('company', next.trim() || undefined),
+        }}
+        quick={[
+          {
+            key: 'status',
+            label: t('leads.filter.status'),
+            value: clauseValue('status'),
+            onChange: (next) => setClause('status', next),
+            options: LEAD_STATUSES.map((status) => ({ value: status, label: t(STATUS_LABEL[status]) })),
+          },
+          {
+            key: 'source',
+            label: t('leads.filter.source'),
+            value: clauseValue('source_id'),
+            onChange: (next) => setClause('source_id', next),
+            options: (sources.data ?? []).map((source) => ({ value: source.id, label: source.name })),
+          },
+          {
+            key: 'owner',
+            label: t('leads.filter.owner'),
+            value: clauseValue('owner_id'),
+            onChange: (next) => setClause('owner_id', next),
+            options: (people.data ?? []).map((person) => ({ value: person.id, label: person.fullName })),
+          },
+        ]}
           onChange={(dsl) => {
             setSelection({});
             setSearch({ filter: dsl });
@@ -246,7 +323,6 @@ export function LeadsListPage() {
             ) : null
           }
         />
-      </div>
 
       <div className="flex min-h-0 flex-1 flex-col">
         {list.isError ? (

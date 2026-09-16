@@ -1,10 +1,10 @@
-import { Card, CardHeader } from '@medro/design-system';
+import { Avatar, Badge, Card, CardHeader } from '@medro/design-system';
 import { Link as RouterLink } from '@tanstack/react-router';
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import { useT } from '../../../shared/i18n/useT';
 import { compactMoney, money } from '../../deals/api';
 import type { FounderDashboard } from '../api';
-import { EmptyNote, StatTile, axisTick, gridStroke, hoverFill, palette, tooltipStyle } from './charts';
+import { ChartLegend, EmptyNote, StatTile, axisProps, barChartProps, barProps, chartCursor, glassTooltip, gridProps, palette } from './charts';
 
 /** FR-09.1 Founder: forecast against quota, pipeline by line, win rate, top deals and SLA breaches. */
 export function FounderDashboardView({ data }: { data: FounderDashboard }) {
@@ -45,16 +45,22 @@ export function FounderDashboardView({ data }: { data: FounderDashboard }) {
           ) : (
             <div className="h-72 px-2 pb-4">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chart} margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
-                  <CartesianGrid stroke={gridStroke} vertical={false} />
-                  <XAxis dataKey="line" tickLine={false} axisLine={false} tick={axisTick} />
-                  <YAxis tickLine={false} axisLine={false} width={64} tick={axisTick} tickFormatter={(value: number) => compactMoney(value)} />
-                  <ChartTooltip cursor={{ fill: hoverFill }} contentStyle={tooltipStyle} formatter={(value: number, name: string) => [money(value), name]} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="total" name={t('dashboard.series.total')} fill={palette['1']} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="weighted" name={t('dashboard.series.weighted')} fill={palette['2']} radius={[4, 4, 0, 0]} />
+                <BarChart data={chart} margin={{ top: 8, right: 8, bottom: 8, left: 8 }} {...barChartProps}>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis dataKey="line" {...axisProps} />
+                  <YAxis {...axisProps} width={64} tickFormatter={(value: number) => compactMoney(value)} />
+                  <ChartTooltip cursor={chartCursor} content={glassTooltip((value) => money(value))} />
+                  
+                  <Bar dataKey="total" name={t('dashboard.series.total')} fill={palette['1']} {...barProps} />
+                  <Bar dataKey="weighted" name={t('dashboard.series.weighted')} fill={palette['2']} {...barProps} />
                 </BarChart>
               </ResponsiveContainer>
+              <ChartLegend
+                items={[
+                  { name: t('dashboard.series.total'), color: palette['1'] },
+                  { name: t('dashboard.series.weighted'), color: palette['2'] },
+                ]}
+              />
             </div>
           )}
         </Card>
@@ -66,11 +72,12 @@ export function FounderDashboardView({ data }: { data: FounderDashboard }) {
           ) : (
             <ul className="flex flex-col px-4 pb-4" aria-label={t('dashboard.founder.breaches')}>
               {data.slaBreaches.recent.map((lead) => (
-                <li key={lead.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-b-0">
+                <li key={lead.id} className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors duration-fast hover:bg-hover">
+                  <Avatar name={lead.name} size="sm" />
                   <RouterLink to="/leads/$leadId" params={{ leadId: lead.id }} className="min-w-0 flex-1 truncate text-sm font-medium text-fg hover:text-fg-link hover:underline">
                     {lead.name}
                   </RouterLink>
-                  <span className="text-xs text-fg-muted">{t('dashboard.founder.breachedAt', { time: t.relative(lead.breachedAt) })}</span>
+                  <Badge tone="danger">{t('dashboard.founder.breachedAt', { time: t.relative(lead.breachedAt) })}</Badge>
                 </li>
               ))}
             </ul>

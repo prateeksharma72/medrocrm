@@ -1,11 +1,11 @@
 import { Badge, Card, CardHeader } from '@medro/design-system';
 import { Link as RouterLink } from '@tanstack/react-router';
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { MessageKey } from '../../../shared/i18n/messages';
 import { useT } from '../../../shared/i18n/useT';
 import { compactMoney, money } from '../../deals/api';
 import type { RepDashboard } from '../api';
-import { EmptyNote, StatTile, axisTick, gridStroke, hoverFill, palette, tooltipStyle } from './charts';
+import { ChartLegend, EmptyNote, StatTile, axisProps, barChartProps, barProps, chartCursor, glassTooltip, gridProps, palette } from './charts';
 
 const ACTIVITY_LABEL: Record<string, MessageKey> = {
   call: 'dashboard.activity.call',
@@ -76,16 +76,22 @@ export function RepDashboardView({ data }: { data: RepDashboard }) {
           ) : (
             <div className="h-72 px-2 pb-4">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chart} margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
-                  <CartesianGrid stroke={gridStroke} vertical={false} />
-                  <XAxis dataKey="stage" tickLine={false} axisLine={false} tick={axisTick} interval={0} />
-                  <YAxis tickLine={false} axisLine={false} width={64} tick={axisTick} tickFormatter={(value: number) => compactMoney(value)} />
-                  <ChartTooltip cursor={{ fill: hoverFill }} contentStyle={tooltipStyle} formatter={(value: number, name: string) => [money(value), name]} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="total" name={t('dashboard.series.total')} fill={palette['1']} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="weighted" name={t('dashboard.series.weighted')} fill={palette['2']} radius={[4, 4, 0, 0]} />
+                <BarChart data={chart} margin={{ top: 8, right: 8, bottom: 8, left: 8 }} {...barChartProps}>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis dataKey="stage" {...axisProps} interval={0} />
+                  <YAxis {...axisProps} width={64} tickFormatter={(value: number) => compactMoney(value)} />
+                  <ChartTooltip cursor={chartCursor} content={glassTooltip((value) => money(value))} />
+                  
+                  <Bar dataKey="total" name={t('dashboard.series.total')} fill={palette['1']} {...barProps} />
+                  <Bar dataKey="weighted" name={t('dashboard.series.weighted')} fill={palette['2']} {...barProps} />
                 </BarChart>
               </ResponsiveContainer>
+              <ChartLegend
+                items={[
+                  { name: t('dashboard.series.total'), color: palette['1'] },
+                  { name: t('dashboard.series.weighted'), color: palette['2'] },
+                ]}
+              />
             </div>
           )}
         </Card>

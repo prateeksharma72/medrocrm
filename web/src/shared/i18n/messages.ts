@@ -102,6 +102,10 @@ export const en = {
   'common.loading': 'Loading…',
 
   'leads.title': 'Leads',
+  'leads.subtitle': 'Manage and track all your leads in one place.',
+  'leads.row.actions': 'Row actions',
+  'leads.row.actionsFor': 'Actions for {name}',
+  'leads.row.openRecord': 'Open full record',
   'leads.new': 'New lead',
   'leads.loadMore': 'Load more',
   'leads.views.label': 'Views',
@@ -161,6 +165,8 @@ export const en = {
   'leads.bl.services': 'Services',
   'leads.bl.medroworks': 'MedroWorks',
   'leads.bl.both': 'Both',
+  'leads.filter.search': 'Search leads',
+  'leads.filter.searchPlaceholder': 'Search by name, company, source…',
   'leads.filter.status': 'Status',
   'leads.filter.score': 'Score',
   'leads.filter.owner': 'Owner',
@@ -315,6 +321,7 @@ export const en = {
 
   'nav.forecast': 'Forecast',
   'deals.title': 'Deals',
+  'deals.subtitle': 'Every open opportunity, by stage and by value.',
   'deals.board': 'Deal board',
   'deals.stages': 'Stages',
   'deals.pipelines': 'Pipelines',

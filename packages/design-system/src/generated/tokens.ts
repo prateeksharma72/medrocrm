@@ -2,78 +2,78 @@
 export const tokens = {
   "color": {
     "brand": {
-      "50": "#E8EEF5",
-      "100": "#DCE7F3",
-      "500": "#3F6E9E",
-      "700": "#2E5A88",
-      "900": "#1F3A5F"
+      "50": "#EFF6FF",
+      "100": "#DBEAFE",
+      "500": "#2563EB",
+      "700": "#1D4ED8",
+      "900": "#0B1220"
     },
     "accent": {
-      "500": "#D97A2B"
+      "500": "#2563EB"
     },
     "action": {
-      "primary": "#1F3A5F",
-      "primary-hover": "#2E5A88",
+      "primary": "#0B1220",
+      "primary-hover": "#1E293B",
       "on-primary": "#FFFFFF"
     },
     "bg": {
-      "canvas": "#FAFAFA",
+      "canvas": "#EEF3FF",
       "surface": "#FFFFFF",
-      "subtle": "#F4F5F7",
-      "inset": "#EEF0F3",
-      "hover": "#F5F6F8",
-      "selected": "#EEF3F9",
-      "overlay": "rgba(17, 24, 39, 0.32)"
+      "subtle": "#F1F5F9",
+      "inset": "#E2E8F0",
+      "hover": "rgba(255, 255, 255, 0.55)",
+      "selected": "#DBEAFE",
+      "overlay": "rgba(15, 23, 42, 0.25)"
     },
     "text": {
-      "primary": "#111827",
-      "secondary": "#4B5563",
-      "muted": "#5F6773",
+      "primary": "#0F172A",
+      "secondary": "#475569",
+      "muted": "#64748B",
       "inverse": "#FFFFFF",
-      "link": "#2E5A88"
+      "link": "#1D4ED8"
     },
     "border": {
-      "default": "#E5E7EB",
-      "strong": "#D1D5DB",
-      "subtle": "#F0F0F0",
-      "focus": "#3F6E9E"
+      "default": "rgba(15, 23, 42, 0.08)",
+      "strong": "rgba(15, 23, 42, 0.14)",
+      "subtle": "rgba(255, 255, 255, 0.60)",
+      "focus": "#2563EB"
     },
     "semantic": {
       "success": {
-        "base": "#2F7D4F",
-        "fg": "#256A41",
-        "bg": "#EAF5EE",
-        "border": "#BFE0CB"
+        "base": "#16A34A",
+        "fg": "#15803D",
+        "bg": "#DCFCE7",
+        "border": "rgba(22, 163, 74, 0.20)"
       },
       "warning": {
-        "base": "#C98A12",
-        "fg": "#8A5D06",
-        "bg": "#FDF5E3",
-        "border": "#F1DBA8"
+        "base": "#D97706",
+        "fg": "#B45309",
+        "bg": "#FEF3C7",
+        "border": "rgba(217, 119, 6, 0.20)"
       },
       "danger": {
-        "base": "#B23A3A",
-        "fg": "#9F2F2F",
-        "bg": "#FBECEC",
-        "border": "#F0C4C4"
+        "base": "#DC2626",
+        "fg": "#B91C1C",
+        "bg": "#FEE2E2",
+        "border": "rgba(220, 38, 38, 0.20)"
       },
       "info": {
-        "base": "#2E5A88",
-        "fg": "#2E5A88",
-        "bg": "#E8EEF5",
-        "border": "#C9D8E8"
+        "base": "#2563EB",
+        "fg": "#1D4ED8",
+        "bg": "#DBEAFE",
+        "border": "rgba(37, 99, 235, 0.20)"
       },
       "neutral": {
-        "base": "#6B7280",
-        "fg": "#374151",
-        "bg": "#F3F4F6",
-        "border": "#E5E7EB"
+        "base": "#64748B",
+        "fg": "#475569",
+        "bg": "#F1F5F9",
+        "border": "rgba(15, 23, 42, 0.08)"
       },
       "violet": {
-        "base": "#6D4AB3",
-        "fg": "#5B3C99",
-        "bg": "#F1ECFA",
-        "border": "#D9CCF0"
+        "base": "#7C3AED",
+        "fg": "#6D28D9",
+        "bg": "#EDE9FE",
+        "border": "rgba(124, 58, 237, 0.20)"
       },
       "teal": {
         "base": "#1F7A7A",
@@ -83,21 +83,21 @@ export const tokens = {
       }
     },
     "chart": {
-      "grid": "#F0F0F0",
-      "axis": "#9CA3AF",
+      "grid": "rgba(15, 23, 42, 0.06)",
+      "axis": "#94A3B8",
       "categorical": {
-        "1": "#3F6E9E",
-        "2": "#E08A3C",
-        "3": "#4E9A6A",
-        "4": "#C2554F",
-        "5": "#6FA8A6",
-        "6": "#D9B44A",
-        "7": "#8E6FB0",
-        "8": "#E39AA5",
-        "9": "#8C6E57",
-        "10": "#9AA3AD",
-        "11": "#1F3A5F",
-        "12": "#86BCB6"
+        "1": "#2563EB",
+        "2": "#7C3AED",
+        "3": "#0EA5E9",
+        "4": "#F59E0B",
+        "5": "#16A34A",
+        "6": "#EC4899",
+        "7": "#14B8A6",
+        "8": "#F97316",
+        "9": "#6366F1",
+        "10": "#84CC16",
+        "11": "#06B6D4",
+        "12": "#94A3B8"
       },
       "sequential": {
         "1": "#E8EEF5",
@@ -110,87 +110,104 @@ export const tokens = {
         "negative": "#B23A3A",
         "neutral": "#E5E7EB",
         "positive": "#2E5A88"
-      }
+      },
+      "cursor": "rgba(37, 99, 235, 0.35)"
+    },
+    "glass": {
+      "1-bg": "rgba(255, 255, 255, 0.62)",
+      "1-border": "rgba(255, 255, 255, 0.65)",
+      "2-bg": "rgba(255, 255, 255, 0.45)",
+      "2-border": "rgba(255, 255, 255, 0.55)",
+      "3-bg": "rgba(255, 255, 255, 0.82)",
+      "3-border": "rgba(255, 255, 255, 0.70)",
+      "edge": "rgba(15, 23, 42, 0.06)",
+      "highlight": "rgba(255, 255, 255, 0.85)"
+    },
+    "canvas": {
+      "blue": "#7FA9FF",
+      "lilac": "#C0A6FF",
+      "warm": "#FFCEA1",
+      "mint": "#93DCC4"
     }
   },
   "status": {
     "lead": {
       "new": {
-        "bg": "#E8EEF5",
-        "fg": "#2E5A88"
+        "bg": "#DBEAFE",
+        "fg": "#1D4ED8"
       },
       "contacted": {
-        "bg": "#F3F4F6",
-        "fg": "#374151"
+        "bg": "#F1F5F9",
+        "fg": "#475569"
       },
       "working": {
-        "bg": "#F1ECFA",
-        "fg": "#5B3C99"
+        "bg": "#EDE9FE",
+        "fg": "#6D28D9"
       },
       "qualified": {
-        "bg": "#EAF5EE",
-        "fg": "#256A41"
+        "bg": "#DCFCE7",
+        "fg": "#15803D"
       },
       "converted": {
         "bg": "#E6F4F4",
         "fg": "#176464"
       },
       "unqualified": {
-        "bg": "#FBECEC",
-        "fg": "#9F2F2F"
+        "bg": "#FEE2E2",
+        "fg": "#B91C1C"
       },
       "nurture": {
-        "bg": "#FDF5E3",
-        "fg": "#8A5D06"
+        "bg": "#FEF3C7",
+        "fg": "#B45309"
       }
     },
     "deal": {
       "open": {
-        "bg": "#E8EEF5",
-        "fg": "#2E5A88"
+        "bg": "#DBEAFE",
+        "fg": "#1D4ED8"
       },
       "won": {
-        "bg": "#EAF5EE",
-        "fg": "#256A41"
+        "bg": "#DCFCE7",
+        "fg": "#15803D"
       },
       "lost": {
-        "bg": "#FBECEC",
-        "fg": "#9F2F2F"
+        "bg": "#FEE2E2",
+        "fg": "#B91C1C"
       }
     },
     "sla": {
       "ok": {
-        "bg": "#EAF5EE",
-        "fg": "#256A41"
+        "bg": "#DCFCE7",
+        "fg": "#15803D"
       },
       "warn": {
-        "bg": "#FDF5E3",
-        "fg": "#8A5D06"
+        "bg": "#FEF3C7",
+        "fg": "#B45309"
       },
       "breached": {
-        "bg": "#FBECEC",
-        "fg": "#9F2F2F"
+        "bg": "#FEE2E2",
+        "fg": "#B91C1C"
       }
     },
     "risk": {
       "low": {
-        "bg": "#EAF5EE",
-        "fg": "#256A41"
+        "bg": "#DCFCE7",
+        "fg": "#15803D"
       },
       "med": {
-        "bg": "#FDF5E3",
-        "fg": "#8A5D06"
+        "bg": "#FEF3C7",
+        "fg": "#B45309"
       },
       "high": {
-        "bg": "#FBECEC",
-        "fg": "#9F2F2F"
+        "bg": "#FEE2E2",
+        "fg": "#B91C1C"
       }
     },
     "forecast": {
-      "pipeline": "#6B7280",
-      "best_case": "#2E5A88",
-      "commit": "#2F7D4F",
-      "omitted": "#D1D5DB"
+      "pipeline": "#64748B",
+      "best_case": "#2563EB",
+      "commit": "#16A34A",
+      "omitted": "rgba(15, 23, 42, 0.14)"
     }
   },
   "font": {
@@ -240,15 +257,18 @@ export const tokens = {
     "2-5": "10px"
   },
   "radius": {
-    "sm": "4px",
-    "md": "6px",
-    "lg": "10px",
+    "xs": "6px",
+    "sm": "8px",
+    "md": "12px",
+    "lg": "16px",
+    "xl": "20px",
+    "2xl": "24px",
     "full": "9999px"
   },
   "shadow": {
-    "sm": "0 1px 2px rgba(16, 24, 40, 0.04)",
-    "md": "0 4px 12px rgba(16, 24, 40, 0.08)",
-    "lg": "0 12px 32px rgba(16, 24, 40, 0.14)"
+    "sm": "0 1px 2px rgba(15, 23, 42, 0.04)",
+    "md": "0 8px 32px rgba(31, 38, 135, 0.08)",
+    "lg": "0 16px 48px rgba(31, 38, 135, 0.14)"
   },
   "motion": {
     "duration": {
@@ -280,18 +300,18 @@ export const tokens = {
   },
   "density": {
     "comfortable": {
-      "row": "44px",
-      "control": "36px"
+      "row": "56px",
+      "control": "44px"
     },
     "compact": {
-      "row": "36px",
-      "control": "32px"
+      "row": "44px",
+      "control": "36px"
     }
   },
   "layout": {
-    "rail": "56px",
-    "nav": "232px",
-    "topbar": "48px",
+    "rail": "72px",
+    "nav": "240px",
+    "topbar": "64px",
     "drawer": "480px",
     "drawer-wide": "720px",
     "right-rail": "320px",
@@ -305,6 +325,11 @@ export const tokens = {
     "sm": "16px",
     "md": "20px",
     "stroke": "1.75"
+  },
+  "blur": {
+    "sm": "16px",
+    "md": "24px",
+    "lg": "32px"
   }
 } as const;
 

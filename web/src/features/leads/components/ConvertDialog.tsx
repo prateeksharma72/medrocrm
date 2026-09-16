@@ -92,7 +92,7 @@ export function ConvertDialog({ lead, open, onOpenChange }: { lead: LeadRecord; 
       onClick={() => setAccountMode(mode)}
       className={cn(
         'h-8 flex-1 rounded-md px-3 text-sm font-medium transition-colors duration-fast',
-        accountMode === mode ? 'bg-surface text-fg shadow-sm' : 'text-fg-secondary hover:text-fg',
+        accountMode === mode ? 'bg-surface/85 text-fg shadow-sm' : 'text-fg-secondary hover:text-fg',
       )}
     >
       {label}

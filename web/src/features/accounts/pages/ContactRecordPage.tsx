@@ -44,7 +44,7 @@ export function ContactRecordPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-col gap-3 border-b border-line bg-surface px-6 py-4">
+      <header className="flex flex-col gap-3 glass-1 mx-4 mt-4 px-5 py-4">
         <Breadcrumb
           items={[
             { label: t('contacts.title'), onClick: () => void navigate({ to: '/contacts', search: {} }) },

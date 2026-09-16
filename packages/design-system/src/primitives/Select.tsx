@@ -52,7 +52,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
         <RadixSelect.Content
           position="popper"
           sideOffset={4}
-          className="z-popover max-h-80 min-w-[var(--radix-select-trigger-width)] animate-scale-in overflow-hidden rounded-lg border border-line bg-surface shadow-md"
+          className="glass-3 z-popover max-h-80 min-w-[var(--radix-select-trigger-width)] animate-scale-in overflow-hidden"
         >
           <RadixSelect.Viewport className="p-1">
             {options.map((option) => (

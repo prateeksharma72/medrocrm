@@ -41,12 +41,16 @@ export {
   EmptyState,
   ErrorState,
   Stepper,
+  PageHeader,
+  Segmented,
+  SegmentedControl,
   Breadcrumb,
   Pagination,
   type FormFieldProps,
   type DrawerProps,
   type Step,
 } from './composites/Layout.js';
+export { CanvasBackdrop } from './composites/CanvasBackdrop.js';
 export { ToastProvider, useToast, Menu, type ToastOptions, type MenuItem } from './composites/Feedback.js';
 export {
   DatePicker,
@@ -67,6 +71,7 @@ export {
   serializeFilterDsl,
   FILTER_OPERATORS,
   OPERATOR_LABEL,
+  type QuickFilter,
   type FilterClause,
   type FilterField,
   type FilterFieldType,

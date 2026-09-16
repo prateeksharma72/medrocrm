@@ -1,4 +1,4 @@
-import { Plus, X } from 'lucide-react';
+import { Plus, Search, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Button } from '../primitives/Button.js';
 import { Icon } from '../primitives/Icon.js';
@@ -83,10 +83,25 @@ export function serializeFilterDsl(clauses: readonly FilterClause[]): string {
     .join(',');
 }
 
+/** A dropdown for the one field people reach for constantly, beside the chips. */
+const ALL = '__all';
+
+export interface QuickFilter {
+  readonly key: string;
+  readonly label: string;
+  readonly options: readonly Option[];
+  readonly value?: string | undefined;
+  readonly onChange: (value: string | undefined) => void;
+}
+
 export interface FilterBarProps {
   readonly fields: readonly FilterField[];
   readonly value: string;
   readonly onChange: (dsl: string) => void;
+  /** Free-text search, rendered as the leading pill. */
+  readonly search?: { value: string; onChange: (value: string) => void; placeholder?: string; label: string } | undefined;
+  /** The two or three filters a list is usually narrowed by. */
+  readonly quick?: readonly QuickFilter[] | undefined;
   /** Extra controls on the right (date range, density, column picker). */
   readonly trailing?: ReactNode;
   readonly className?: string;
@@ -97,7 +112,7 @@ export function isCompleteClause(clause: FilterClause): boolean {
   return VALUELESS.includes(clause.operator) || clause.value.trim() !== '';
 }
 
-export function FilterBar({ fields, value, onChange, trailing, className }: FilterBarProps) {
+export function FilterBar({ fields, value, onChange, search, quick, trailing, className }: FilterBarProps) {
   // The URL holds only complete clauses — the server rejects `status:in:` with
   // `missing_value`. A chip the user has added but not filled in yet is a local
   // draft until it has a value.
@@ -111,7 +126,29 @@ export function FilterBar({ fields, value, onChange, trailing, className }: Filt
   };
 
   return (
-    <div className={cn('flex flex-wrap items-center gap-1.5', className)} role="group" aria-label="Filters">
+    <div className={cn('glass-1 flex flex-wrap items-center gap-2 p-2', className)} role="group" aria-label="Filters">
+      {search ? (
+        <div className="relative min-w-0 flex-1 basis-56">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
+          <Input
+            value={search.value}
+            aria-label={search.label}
+            {...(search.placeholder ? { placeholder: search.placeholder } : {})}
+            onChange={(event) => search.onChange(event.target.value)}
+            className="h-9 rounded-full pl-9"
+          />
+        </div>
+      ) : null}
+      {(quick ?? []).map((filter) => (
+        <Select
+          key={filter.key}
+          value={filter.value ?? ALL}
+          onValueChange={(next) => filter.onChange(next === ALL ? undefined : next)}
+          aria-label={filter.label}
+          className="h-9 w-auto min-w-36 rounded-full"
+          options={[{ value: ALL, label: filter.label }, ...filter.options]}
+        />
+      ))}
       {clauses.map((clause, index) => {
         const field = fields.find((f) => f.key === clause.field);
         return (
@@ -177,7 +214,7 @@ function FilterChip({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <div className="inline-flex h-7 items-center overflow-hidden rounded-md border border-line bg-surface text-sm">
+      <div className="glass-flat inline-flex h-8 items-center overflow-hidden rounded-full text-sm">
         <PopoverTrigger asChild>
           <button type="button" className="flex h-full items-center gap-1 px-2 hover:bg-hover">
             <span className="text-fg-muted">{label}</span>

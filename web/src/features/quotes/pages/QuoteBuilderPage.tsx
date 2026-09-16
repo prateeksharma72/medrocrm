@@ -129,7 +129,7 @@ export function QuoteBuilderPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-col gap-3 border-b border-line bg-surface px-6 py-4">
+      <header className="flex flex-col gap-3 glass-1 mx-4 mt-4 px-5 py-4">
         <Breadcrumb
           items={[
             { label: t('quotes.title'), onClick: () => void navigate({ to: '/quotes', search: {} }) },
@@ -139,7 +139,7 @@ export function QuoteBuilderPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="tabular font-mono text-2xl font-semibold text-fg">{quote.number}</h1>
+            <h1 className="tabular text-2xl font-semibold text-fg">{quote.number}</h1>
             <Badge tone={QUOTE_STATUS_TONE[quote.status]}>{t(QUOTE_STATUS_LABEL[quote.status])}</Badge>
             {deal.data ? <span className="text-sm text-fg-muted">{deal.data.name}</span> : null}
           </div>
@@ -406,7 +406,7 @@ export function QuoteBuilderPage() {
                           version.id === quote.id && 'bg-selected',
                         )}
                       >
-                        <span className="tabular font-mono text-xs text-fg">
+                        <span className="tabular text-xs text-fg">
                           {version.number} v{version.version}
                         </span>
                         <Badge tone={QUOTE_STATUS_TONE[version.status]}>{t(QUOTE_STATUS_LABEL[version.status])}</Badge>

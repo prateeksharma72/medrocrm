@@ -55,8 +55,8 @@ export function TasksPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-6 py-4">
-        <h1 className="text-xl font-semibold text-fg">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-2 pt-6">
+        <h1 className="text-3xl font-semibold tracking-tight text-fg">
           {t('tasks.title')}
           {tasks.data && tasks.data.overdueCount > 0 ? (
             <Badge tone="danger" className="ml-2">

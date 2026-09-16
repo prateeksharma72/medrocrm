@@ -114,12 +114,12 @@ export function DealRecordPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-col gap-3 border-b border-line bg-surface px-6 py-4">
+      <header className="flex flex-col gap-3 glass-1 mx-4 mt-4 px-5 py-4">
         <Breadcrumb items={[{ label: t('deals.title'), onClick: () => void navigate({ to: '/deals', search: {} }) }, { label: deal.name }]} />
 
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold text-fg">
+            <h1 className="text-3xl font-semibold tracking-tight text-fg">
               <InlineText
                 value={deal.name}
                 label={t('deals.col.name')}
@@ -470,7 +470,7 @@ function QuotesTab({ dealId }: { dealId: string }) {
         <ul className="flex flex-col" aria-label={t('deals.record.tabs.quotes')}>
           {quotes.data!.map((quote) => (
             <li key={quote.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-b-0">
-              <Link to="/quotes/$quoteId" params={{ quoteId: quote.id }} className="tabular min-w-0 flex-1 truncate font-mono text-sm text-fg-link hover:underline">
+              <Link to="/quotes/$quoteId" params={{ quoteId: quote.id }} className="tabular min-w-0 flex-1 truncate tabular text-sm text-fg-link hover:underline">
                 {quote.number}
               </Link>
               <Badge tone="neutral">{t('deals.quotes.version', { version: quote.version })}</Badge>

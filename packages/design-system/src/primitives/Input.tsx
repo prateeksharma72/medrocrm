@@ -6,7 +6,13 @@ import { forwardRef, type InputHTMLAttributes, type ReactNode, type TextareaHTML
 import { cn } from '../utils/cn.js';
 
 export const fieldBase =
-  'w-full rounded-md border border-line bg-surface text-base text-fg transition-colors duration-fast placeholder:text-fg-muted hover:border-line-strong focus-within:border-line-focus disabled:cursor-not-allowed disabled:bg-subtle disabled:text-fg-muted aria-[invalid=true]:border-danger data-[invalid=true]:border-danger';
+  [
+  'w-full rounded-lg border border-line bg-surface/70 text-base text-fg transition-colors duration-fast',
+  'placeholder:text-fg-muted hover:border-line-strong hover:bg-surface/85',
+  'focus-within:border-action focus-within:bg-surface',
+  'disabled:cursor-not-allowed disabled:bg-subtle disabled:text-fg-muted',
+  'aria-[invalid=true]:border-danger data-[invalid=true]:border-danger',
+].join(' ');
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   readonly leading?: ReactNode;
@@ -69,7 +75,7 @@ export const Checkbox = forwardRef<HTMLButtonElement, RadixCheckbox.CheckboxProp
     <RadixCheckbox.Root
       ref={ref}
       className={cn(
-        'peer flex size-4 shrink-0 items-center justify-center rounded-sm border border-line-strong bg-surface transition-colors duration-fast hover:border-brand-500 disabled:opacity-50 data-[state=checked]:border-action data-[state=indeterminate]:border-action data-[state=checked]:bg-action data-[state=indeterminate]:bg-action data-[state=checked]:text-action-on data-[state=indeterminate]:text-action-on',
+        'peer flex size-[1.125rem] shrink-0 items-center justify-center rounded-xs border border-line-strong bg-surface/60 transition-colors duration-fast hover:border-brand-500 disabled:opacity-50 data-[state=checked]:border-action data-[state=indeterminate]:border-action data-[state=checked]:bg-action data-[state=indeterminate]:bg-action data-[state=checked]:text-action-on data-[state=indeterminate]:text-action-on',
         className,
       )}
       {...props}

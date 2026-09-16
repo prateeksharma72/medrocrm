@@ -23,7 +23,7 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 export function Badge({ tone = 'neutral', icon, className, children, ...props }: BadgeProps) {
   return (
     <span
-      className={cn('inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs font-medium', TONE[tone], className)}
+      className={cn('inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium', TONE[tone], className)}
       {...props}
     >
       {icon}
@@ -79,7 +79,7 @@ export function StatusPill<K extends StatusKind>({ kind, value, label, icon, cla
   const text = label ?? String(value).replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
   return (
     <span
-      className={cn('inline-flex h-5 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-medium', classes, className)}
+      className={cn('inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium', classes, className)}
       {...props}
     >
       {icon ?? <span aria-hidden className="size-1.5 rounded-full bg-current opacity-70" />}

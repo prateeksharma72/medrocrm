@@ -37,7 +37,7 @@ export function SettingsFrame({ children, requires }: { children: ReactNode; req
 
   return (
     <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-      <nav aria-label={t('settings.nav.label')} className="shrink-0 border-b border-line bg-surface p-3 md:w-56 md:border-b-0 md:border-r">
+      <nav aria-label={t('settings.nav.label')} className="glass-1 m-4 shrink-0 self-start p-3 md:w-56">
         <p className="px-2 pb-2 text-xs font-medium text-fg-secondary">{t('nav.settings')}</p>
         <ul className="flex gap-1 overflow-x-auto md:flex-col">
           {items.map((item) => {

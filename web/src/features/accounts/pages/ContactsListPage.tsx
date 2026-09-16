@@ -1,4 +1,4 @@
-import { Badge, DataTable, EmptyState, ErrorState, FilterBar, type ColumnDef, type SortingState } from '@medro/design-system';
+import { Avatar, Badge, DataTable, EmptyState, ErrorState, FilterBar, type ColumnDef, type SortingState } from '@medro/design-system';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { Contact } from 'lucide-react';
@@ -52,7 +52,18 @@ export function ContactsListPage() {
 
   const columns = useMemo<ColumnDef<ContactRow, unknown>[]>(
     () => [
-      { id: 'name', accessorKey: 'firstName', header: t('contacts.col.name'), size: 220, cell: ({ row }) => <span className="truncate font-medium text-fg">{contactName(row.original)}</span> },
+            {
+        id: 'name',
+        accessorKey: 'firstName',
+        header: t('contacts.col.name'),
+        size: 220,
+        cell: ({ row }) => (
+          <span className="flex min-w-0 items-center gap-2.5">
+            <Avatar name={contactName(row.original)} size="sm" />
+            <span className="truncate font-medium text-fg">{contactName(row.original)}</span>
+          </span>
+        ),
+      },
       { id: 'title', header: t('contacts.col.title'), size: 200, enableSorting: false, cell: ({ row }) => <span className="truncate text-sm text-fg-secondary">{row.original.title ?? t('common.none')}</span> },
       {
         id: 'buyingRole',
@@ -83,8 +94,8 @@ export function ContactsListPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-col gap-3 border-b border-line bg-surface px-6 pb-3 pt-4">
-        <h1 className="text-xl font-semibold text-fg">{t('contacts.title')}</h1>
+      <div className="flex flex-col gap-3 px-6 pb-2 pt-6">
+        <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('contacts.title')}</h1>
         <FilterBar fields={filterFields} value={search.filter ?? ''} onChange={(dsl) => setSearch({ filter: dsl })} />
       </div>
 

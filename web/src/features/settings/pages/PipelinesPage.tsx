@@ -42,7 +42,7 @@ export function PipelinesPage() {
     <div className="flex flex-col gap-6 p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-fg">{t('settings.pipelines.title')}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('settings.pipelines.title')}</h1>
           <p className="mt-1 text-sm text-fg-muted">{t('settings.pipelines.help')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -64,7 +64,7 @@ export function FieldsPage() {
   return (
     <div className="flex flex-col gap-6 p-6">
       <div>
-        <h1 className="text-2xl font-semibold text-fg">{t('settings.fields.title')}</h1>
+        <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('settings.fields.title')}</h1>
         <p className="mt-1 text-sm text-fg-muted">{t('settings.fields.help')}</p>
       </div>
 
@@ -95,7 +95,7 @@ export function FieldsPage() {
               <li key={field.id} className="flex flex-wrap items-center gap-3 border-b border-line py-2.5 last:border-b-0">
                 <div className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-fg">{field.label}</span>
-                  <span className="block font-mono text-xs text-fg-secondary">{field.key}</span>
+                  <span className="block tabular text-xs text-fg-secondary">{field.key}</span>
                 </div>
                 <Badge tone="neutral">{TYPE_LABEL[field.fieldType as CreatableFieldType] ? t(TYPE_LABEL[field.fieldType as CreatableFieldType]) : field.fieldType}</Badge>
                 {field.required ? <Badge tone="info">{t('settings.fields.required')}</Badge> : null}
@@ -126,7 +126,7 @@ export function FieldsPage() {
               </>
             }
           >
-            <p className="font-mono text-xs text-fg-secondary">{retiring.key}</p>
+            <p className="tabular text-xs text-fg-secondary">{retiring.key}</p>
           </DialogContent>
         </Dialog>
       ) : null}
@@ -270,7 +270,7 @@ function PicklistsCard() {
           {(values.data ?? []).map((value) => (
             <li key={value.id} className="flex items-center gap-3 border-b border-line py-2 last:border-b-0">
               <span className="min-w-0 flex-1 truncate text-sm text-fg">{value.label}</span>
-              <span className="font-mono text-xs text-fg-secondary">{value.value}</span>
+              <span className="tabular text-xs text-fg-secondary">{value.value}</span>
               <Button size="sm" variant="ghost" aria-label={t('settings.picklists.retireValue', { label: value.label })} onClick={() => retire.mutate(value.id)}>
                 {t('settings.fields.retire')}
               </Button>

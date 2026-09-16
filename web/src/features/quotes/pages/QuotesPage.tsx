@@ -1,7 +1,7 @@
 import { Badge, Button, Card, CardHeader, DataTable, Dialog, DialogContent, EmptyState, ErrorState, FormField, Select, Textarea, type ColumnDef } from '@medro/design-system';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { FileText, Stamp } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { describeError } from '../../../shared/api/client';
 import { useCan } from '../../../shared/auth/me';
@@ -47,7 +47,7 @@ export function QuotesPage() {
 
   const columns = useMemo<ColumnDef<Quote, unknown>[]>(
     () => [
-      { id: 'number', header: t('quotes.col.number'), size: 160, enableSorting: false, cell: ({ row }) => <span className="tabular font-mono text-sm text-fg">{row.original.number}</span> },
+      { id: 'number', header: t('quotes.col.number'), size: 160, enableSorting: false, cell: ({ row }) => <span className="tabular text-sm text-fg">{row.original.number}</span> },
       { id: 'version', header: t('quotes.col.version'), size: 90, enableSorting: false, meta: { numeric: true }, cell: ({ row }) => <span className="tabular">v{row.original.version}</span> },
       {
         id: 'status',
@@ -87,8 +87,8 @@ export function QuotesPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-6 py-4">
-        <h1 className="text-xl font-semibold text-fg">{t('quotes.title')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-2 pt-6">
+        <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('quotes.title')}</h1>
         <div className="w-48">
           <Select
             value={search.status ?? 'all'}
@@ -148,16 +148,18 @@ function ApprovalsQueue() {
       <CardHeader title={t('quotes.approvals.title')} description={t('quotes.approvals.help')} />
       <ul className="flex flex-col px-4 pb-4" aria-label={t('quotes.approvals.title')}>
         {approvals.data!.map((approval) => (
-          <li key={approval.approvalId} className="flex flex-wrap items-center gap-3 border-b border-line py-2.5 last:border-b-0">
-            <Stamp className="size-4 shrink-0 text-warning-fg" aria-hidden />
-            <span className="tabular min-w-0 flex-1 truncate font-mono text-sm text-fg">
+          <li key={approval.approvalId} className="flex flex-wrap items-center gap-3 rounded-lg px-2 py-2 transition-colors duration-fast hover:bg-hover">
+            <span aria-hidden className="glass-flat flex size-9 shrink-0 items-center justify-center rounded-lg text-fg-secondary">
+              <FileText className="size-4" />
+            </span>
+            <span className="tabular min-w-0 flex-1 truncate tabular text-sm text-fg">
               {approval.number} v{approval.version}
             </span>
             {approval.totalAmount !== undefined ? (
               <span className="tabular w-32 text-right text-sm text-fg">{money(approval.totalAmount, approval.currency ?? 'INR')}</span>
             ) : null}
             {approvalReasonText(approval.reason ?? null) ? (
-              <span className="truncate text-xs text-fg-muted">{approvalReasonText(approval.reason ?? null)}</span>
+              <Badge tone="neutral">{approvalReasonText(approval.reason ?? null)}</Badge>
             ) : null}
             <span className="flex gap-2">
               <Button size="sm" onClick={() => setDeciding({ approval, decision: 'reject' })}>

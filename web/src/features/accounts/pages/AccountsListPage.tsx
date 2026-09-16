@@ -1,4 +1,4 @@
-import { DataTable, EmptyState, ErrorState, FilterBar, cn, type ColumnDef, type SortingState } from '@medro/design-system';
+import { Avatar, DataTable, EmptyState, ErrorState, FilterBar, cn, type ColumnDef, type SortingState } from '@medro/design-system';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { Building2 } from 'lucide-react';
@@ -54,7 +54,18 @@ export function AccountsListPage() {
 
   const columns = useMemo<ColumnDef<AccountRow, unknown>[]>(
     () => [
-      { id: 'name', accessorKey: 'name', header: t('accounts.col.name'), size: 260, cell: ({ row }) => <span className="truncate font-medium text-fg">{row.original.name}</span> },
+            {
+        id: 'name',
+        accessorKey: 'name',
+        header: t('accounts.col.name'),
+        size: 260,
+        cell: ({ row }) => (
+          <span className="flex min-w-0 items-center gap-2.5">
+            <Avatar name={row.original.name} size="sm" />
+            <span className="truncate font-medium text-fg">{row.original.name}</span>
+          </span>
+        ),
+      },
       {
         id: 'type',
         header: t('accounts.col.type'),
@@ -94,8 +105,8 @@ export function AccountsListPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-col gap-3 border-b border-line bg-surface px-6 pb-3 pt-4">
-        <h1 className="text-xl font-semibold text-fg">{t('accounts.title')}</h1>
+      <div className="flex flex-col gap-3 px-6 pb-2 pt-6">
+        <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('accounts.title')}</h1>
         <FilterBar fields={filterFields} value={search.filter ?? ''} onChange={(dsl) => setSearch({ filter: dsl })} />
       </div>
 

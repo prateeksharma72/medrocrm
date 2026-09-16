@@ -68,10 +68,10 @@ export function CommandPalette({
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-command animate-fade-in bg-overlay" />
+        <RadixDialog.Overlay className="glass-scrim fixed inset-0 z-command animate-fade-in" />
         <RadixDialog.Content
           aria-describedby={undefined}
-          className="fixed left-1/2 top-[14vh] z-command w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 animate-scale-in overflow-hidden rounded-lg border border-line bg-surface shadow-lg outline-none"
+          className="glass-3 fixed left-1/2 top-[14vh] z-command w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 animate-scale-in overflow-hidden rounded-xl outline-none"
         >
           <RadixDialog.Title className="sr-only">Command palette</RadixDialog.Title>
           <Command label="Command palette" shouldFilter loop>

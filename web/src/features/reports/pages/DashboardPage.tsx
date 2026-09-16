@@ -1,4 +1,4 @@
-import { ErrorState, Select, Skeleton, cn } from '@medro/design-system';
+import { ErrorState, Segmented, Select, Skeleton } from '@medro/design-system';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { describeError } from '../../../shared/api/client';
@@ -53,7 +53,7 @@ export function DashboardPage() {
     <div className="flex flex-col gap-6 p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-fg">{t(greeting, { name: firstName })}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight text-fg">{t(greeting, { name: firstName })}</h1>
           <p className="mt-1 text-sm text-fg-muted">
             {dashboard.data?.dataAsOf ? t('dashboard.asOf', { time: t.relative(dashboard.data.dataAsOf) }) : t('home.subtitle')}
           </p>
@@ -62,22 +62,12 @@ export function DashboardPage() {
         {allowed ? (
           <div className="flex flex-wrap items-center gap-2">
             {canSwitch ? (
-              <div role="group" aria-label={t('dashboard.view')} className="flex gap-0.5 rounded-md border border-line p-0.5">
-                {(Object.keys(ROLE_LABEL) as DashboardRole[]).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={role === key}
-                    onClick={() => setSearch({ dashboard: key === home ? undefined : key })}
-                    className={cn(
-                      'h-8 rounded-md px-3 text-sm font-medium transition-colors duration-fast',
-                      role === key ? 'bg-selected text-fg-link' : 'text-fg-secondary hover:bg-hover hover:text-fg',
-                    )}
-                  >
-                    {t(ROLE_LABEL[key])}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                label={t('dashboard.view')}
+                value={role}
+                onChange={(key) => setSearch({ dashboard: key === home ? undefined : key })}
+                options={(Object.keys(ROLE_LABEL) as DashboardRole[]).map((key) => ({ value: key, label: t(ROLE_LABEL[key]) }))}
+              />
             ) : null}
             <div className="w-40">
               <Select

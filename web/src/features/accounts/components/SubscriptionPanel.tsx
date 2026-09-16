@@ -95,7 +95,7 @@ export function SubscriptionPanel({ accountId, subscription }: { accountId: stri
         {subscription!.tenantRef ? (
           <>
             <dt className="py-1.5 text-fg-muted">{t('accounts.subscription.tenantRef')}</dt>
-            <dd className="py-1.5 font-mono text-xs text-fg">{subscription!.tenantRef}</dd>
+            <dd className="py-1.5 tabular text-xs text-fg">{subscription!.tenantRef}</dd>
           </>
         ) : null}
       </dl>

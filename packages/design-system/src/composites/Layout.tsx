@@ -70,7 +70,7 @@ export function FormField({ label, children, help, error, required, className, i
 // --- Card ------------------------------------------------------------------
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('rounded-lg border border-line bg-surface', className)} {...props} />;
+  return <div className={cn('glass-2', className)} {...props} />;
 }
 
 export function CardHeader({
@@ -146,10 +146,10 @@ const DIALOG_SIZE = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-3xl' } as const
 export function DialogContent({ title, description, children, footer, size = 'md', className }: DialogContentProps) {
   return (
     <RadixDialog.Portal>
-      <RadixDialog.Overlay className="fixed inset-0 z-modal animate-fade-in bg-overlay" />
+      <RadixDialog.Overlay className="glass-scrim fixed inset-0 z-modal animate-fade-in" />
       <RadixDialog.Content
         className={cn(
-          'fixed left-1/2 top-[12vh] z-modal flex max-h-[76vh] w-[calc(100vw-2rem)] -translate-x-1/2 animate-scale-in flex-col rounded-lg border border-line bg-surface shadow-lg outline-none',
+          'glass-3 fixed left-1/2 top-[12vh] z-modal flex max-h-[76vh] w-[calc(100vw-2rem)] -translate-x-1/2 animate-scale-in flex-col outline-none',
           DIALOG_SIZE[size],
           className,
         )}
@@ -206,10 +206,10 @@ export function Drawer({ open, onOpenChange, title, description, actions, childr
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange} modal={modal}>
       <RadixDialog.Portal>
-        {modal ? <RadixDialog.Overlay className="fixed inset-0 z-drawer animate-fade-in bg-overlay" /> : null}
+        {modal ? <RadixDialog.Overlay className="glass-scrim fixed inset-0 z-drawer animate-fade-in" /> : null}
         <RadixDialog.Content
           className={cn(
-            'fixed inset-y-0 right-0 z-drawer flex w-full animate-slide-in-right flex-col border-l border-line bg-surface shadow-lg outline-none',
+            'glass-3 fixed inset-y-0 right-0 z-drawer flex w-full animate-slide-in-right flex-col rounded-l-xl rounded-r-none outline-none',
             wide ? 'max-w-drawer-wide' : 'max-w-drawer',
           )}
           {...(description ? {} : { 'aria-describedby': undefined })}
@@ -283,7 +283,7 @@ export function ErrorState({
       </span>
       <p className="text-base font-semibold text-fg">{title}</p>
       {description ? <p className="max-w-sm text-sm text-fg-muted">{description}</p> : null}
-      {requestId ? <p className="font-mono text-xs text-fg-muted">Ref {requestId}</p> : null}
+      {requestId ? <p className="tabular text-xs text-fg-muted">Ref {requestId}</p> : null}
       {onRetry ? (
         <Button className="mt-2" onClick={onRetry}>
           Try again
@@ -345,6 +345,93 @@ export function Stepper({
         );
       })}
     </ol>
+  );
+}
+
+/**
+ * The header a route opens with: title, one line of context, and the actions
+ * for the page. It sits on the canvas rather than on glass — the panels below
+ * it are the surfaces, and a header panel would stack two blurs for nothing.
+ */
+export function PageHeader({
+  title,
+  description,
+  actions,
+  className,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn('flex flex-wrap items-start justify-between gap-3', className)}>
+      <div className="min-w-0">
+        <h1 className="truncate text-3xl font-semibold tracking-tight text-fg">{title}</h1>
+        {description ? <p className="mt-1 text-sm text-fg-muted">{description}</p> : null}
+      </div>
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+    </div>
+  );
+}
+
+/**
+ * A segmented control: one glass track, the active segment lifted out of it in
+ * near-solid white. Used wherever a view has two or three mutually exclusive
+ * modes — board/list/stale, company/my work/customer success, all/unread.
+ */
+export function Segmented<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+  className,
+}: {
+  label: string;
+  value: T;
+  onChange: (value: T) => void;
+  options: ReadonlyArray<{ value: T; label: ReactNode; icon?: LucideIcon }>;
+  className?: string;
+}) {
+  return (
+    <div role="group" aria-label={label} className={cn('glass-2 flex items-center gap-1 rounded-full p-1', className)}>
+      {options.map((option) => {
+        const active = option.value === value;
+        const Icon = option.icon;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              'flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-all duration-fast',
+              active ? 'bg-surface/85 text-fg shadow-sm' : 'text-fg-secondary hover:text-fg',
+            )}
+          >
+            {Icon ? <Icon className="size-4" aria-hidden /> : null}
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A row of pill tabs (saved views, segmented filters) inside a glass strip. */
+export function SegmentedControl({
+  label,
+  className,
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div role="tablist" aria-label={label} className={cn('glass-1 flex items-center gap-1 overflow-x-auto p-1.5', className)}>
+      {children}
+    </div>
   );
 }
 

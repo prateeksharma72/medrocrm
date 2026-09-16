@@ -235,7 +235,7 @@ export function DataTable<T>({
   const totalWidth = table.getTotalSize();
 
   return (
-    <div className={cn('relative flex min-h-0 flex-1 flex-col', className)}>
+    <div className={cn('glass-2 relative flex min-h-0 flex-1 flex-col overflow-hidden', className)}>
       <div
         ref={scrollRef}
         role="grid"
@@ -248,7 +248,7 @@ export function DataTable<T>({
       >
         <div style={{ width: totalWidth, minWidth: '100%' }}>
           {/* Header */}
-          <div role="rowgroup" className="sticky top-0 z-sticky border-b border-line bg-canvas">
+          <div role="rowgroup" className="glass-sticky sticky top-0 z-sticky border-b border-line">
             {headerGroups.map((group) => (
               <div role="row" key={group.id} className="flex">
                 {group.headers.map((header) => (
@@ -306,7 +306,7 @@ export function DataTable<T>({
                         onRowOpen?.(row.original);
                       }}
                       className={cn(
-                        'group absolute left-0 top-0 flex h-row w-full cursor-default items-center border-b border-line-subtle bg-surface transition-colors duration-fast hover:bg-hover',
+                        'group absolute left-0 top-0 flex h-row w-full cursor-default items-center border-b border-line-subtle transition-colors duration-fast hover:bg-hover',
                         row.getIsSelected() && 'bg-selected hover:bg-selected',
                         active && 'bg-selected',
                         item.index === focusedIndex && 'shadow-[inset_2px_0_0_var(--color-border-focus)]',
@@ -330,7 +330,7 @@ export function DataTable<T>({
                 })}
           </div>
 
-          {!loading && rows.length === 0 ? <div className="bg-surface">{empty}</div> : null}
+          {!loading && rows.length === 0 ? <div>{empty}</div> : null}
           {fetchingMore ? (
             <div className="flex h-row items-center gap-2 px-3 text-sm text-fg-muted">
               <Skeleton className="h-3 w-40" />
@@ -343,7 +343,7 @@ export function DataTable<T>({
         <div
           role="region"
           aria-label="Bulk actions"
-          className="absolute inset-x-0 bottom-4 z-sticky mx-auto flex w-fit animate-scale-in items-center gap-2 rounded-lg border border-line bg-surface px-2 py-1.5 shadow-lg"
+          className="glass-3 absolute inset-x-0 bottom-4 z-sticky mx-auto flex w-fit animate-scale-in items-center gap-2 px-2 py-1.5"
         >
           <span className="tabular px-2 text-sm font-medium" aria-live="polite">
             {selectedIds.length} selected

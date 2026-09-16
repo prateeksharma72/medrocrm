@@ -59,7 +59,7 @@ export function AuditPage() {
         size: 230,
         enableSorting: false,
         cell: ({ row }) => (
-          <span className="truncate font-mono text-xs text-fg">
+          <span className="tabular truncate text-xs text-fg">
             {row.original.objectType}
             {row.original.objectId ? ` · ${row.original.objectId.slice(0, 8)}` : ''}
           </span>
@@ -78,9 +78,9 @@ export function AuditPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-col gap-3 border-b border-line bg-surface px-6 py-4">
+      <div className="flex flex-col gap-3 px-6 pb-2 pt-6">
         <div>
-          <h1 className="text-2xl font-semibold text-fg">{t('settings.audit.title')}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('settings.audit.title')}</h1>
           <p className="mt-1 text-sm text-fg-muted">{t('settings.audit.help')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -198,14 +198,14 @@ export function CurrencyInput({ value, onChange, currency, onCurrencyChange, dis
           value={currency}
           disabled={disabled}
           onChange={(event) => onCurrencyChange(event.target.value as Currency)}
-          className="h-full rounded-sm bg-transparent px-1 font-mono text-sm text-fg-secondary outline-none hover:bg-hover"
+          className="h-full rounded-sm bg-transparent px-1 tabular text-sm text-fg-secondary outline-none hover:bg-hover"
         >
           {CURRENCIES.map((code) => (
             <option key={code}>{code}</option>
           ))}
         </select>
       ) : (
-        <span className="px-1.5 font-mono text-sm text-fg-muted">{currency}</span>
+        <span className="px-1.5 tabular text-sm text-fg-muted">{currency}</span>
       )}
       <input
         id={id}

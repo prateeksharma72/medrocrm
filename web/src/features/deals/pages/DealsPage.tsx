@@ -1,4 +1,4 @@
-import { Combobox, DataTable, EmptyState, ErrorState, Skeleton, cn, type ColumnDef, type SortingState } from '@medro/design-system';
+import { Combobox, DataTable, EmptyState, ErrorState, PageHeader, Segmented, Skeleton, cn, type ColumnDef, type SortingState } from '@medro/design-system';
 import { useInfiniteQuery, useQuery, useSuspenseQuery, type UseQueryResult } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { Clock, Columns3, Inbox, List } from 'lucide-react';
@@ -146,67 +146,60 @@ export function DealsPage() {
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex flex-col gap-3 border-b border-line bg-surface px-6 pb-3 pt-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-xl font-semibold text-fg">{t('deals.title')}</h1>
-          <div className="flex items-center gap-2">
-            <div className="w-56">
-              <Combobox
-                value={search.owner ?? null}
-                onChange={(value) => setSearch({ owner: value ?? undefined })}
-                options={(people.data ?? []).map((person) => ({ value: person.id, label: person.fullName }))}
-                placeholder={t('deals.filter.allOwners')}
-                searchPlaceholder={t('leads.owner.search')}
-                aria-label={t('deals.filter.owner')}
-                clearable
+      <div className="flex flex-col gap-4 px-6 pb-3 pt-6">
+        <PageHeader
+          title={t('deals.title')}
+          description={t('deals.subtitle')}
+          actions={
+            <>
+              <div className="w-56">
+                <Combobox
+                  value={search.owner ?? null}
+                  onChange={(value) => setSearch({ owner: value ?? undefined })}
+                  options={(people.data ?? []).map((person) => ({ value: person.id, label: person.fullName }))}
+                  placeholder={t('deals.filter.allOwners')}
+                  searchPlaceholder={t('leads.owner.search')}
+                  aria-label={t('deals.filter.owner')}
+                  clearable
+                />
+              </div>
+              <Segmented
+                label={t('deals.view')}
+                value={view ?? 'board'}
+                onChange={(key) => setSearch({ view: key })}
+                options={[
+                  { value: 'board' as const, label: t('deals.view.board'), icon: Columns3 },
+                  { value: 'list' as const, label: t('deals.view.list'), icon: List },
+                  { value: 'stale' as const, label: t('deals.view.stale'), icon: Clock },
+                ]}
               />
-            </div>
-            <div role="group" aria-label={t('deals.view')} className="flex gap-1 rounded-lg bg-inset p-1">
-              {(
-                [
-                  ['board', t('deals.view.board'), Columns3],
-                  ['list', t('deals.view.list'), List],
-                  ['stale', t('deals.view.stale'), Clock],
-                ] as const
-              ).map(([key, label, Icon]) => (
+            </>
+          }
+        />
+
+        {/* Pipeline and totals read as one strip: what you are looking at, and what it adds up to. */}
+        <div className="glass-1 flex flex-wrap items-center justify-between gap-3 p-2">
+          <div role="tablist" aria-label={t('deals.pipelines')} className="flex items-center gap-1 overflow-x-auto">
+            {pipelines
+              .filter((pipeline) => pipeline.active)
+              .map((pipeline) => (
                 <button
-                  key={key}
+                  key={pipeline.id}
                   type="button"
-                  aria-pressed={view === key}
-                  onClick={() => setSearch({ view: key })}
+                  role="tab"
+                  aria-selected={pipeline.key === active?.key}
+                  onClick={() => setSearch({ pipeline: pipeline.key })}
                   className={cn(
-                    'flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition-colors duration-fast',
-                    view === key ? 'bg-surface text-fg shadow-sm' : 'text-fg-secondary hover:text-fg',
+                    'h-9 shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors duration-fast',
+                    pipeline.key === active?.key ? 'bg-selected text-fg-link' : 'text-fg-secondary hover:bg-hover hover:text-fg',
                   )}
                 >
-                  <Icon className="size-4" aria-hidden />
-                  {label}
+                  {pipeline.name}
                 </button>
               ))}
-            </div>
           </div>
-        </div>
-
-        <div role="tablist" aria-label={t('deals.pipelines')} className="-mx-1 flex items-center gap-1 overflow-x-auto px-1">
-          {pipelines
-            .filter((pipeline) => pipeline.active)
-            .map((pipeline) => (
-              <button
-                key={pipeline.id}
-                type="button"
-                role="tab"
-                aria-selected={pipeline.key === active?.key}
-                onClick={() => setSearch({ pipeline: pipeline.key })}
-                className={cn(
-                  'h-8 shrink-0 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors duration-fast',
-                  pipeline.key === active?.key ? 'bg-selected text-fg-link' : 'text-fg-secondary hover:bg-hover hover:text-fg',
-                )}
-              >
-                {pipeline.name}
-              </button>
-            ))}
           {board.data ? (
-            <span className="tabular ml-auto shrink-0 text-xs text-fg-muted">
+            <span className="tabular shrink-0 pr-2 text-sm text-fg-secondary">
               {t('deals.totals', { count: board.data.totals.count, total: compactMoney(board.data.totals.totalBase), weighted: compactMoney(board.data.totals.weightedBase) })}
             </span>
           ) : null}

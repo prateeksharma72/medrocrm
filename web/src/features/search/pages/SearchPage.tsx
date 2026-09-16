@@ -1,4 +1,4 @@
-import { Card, CardHeader, EmptyState, ErrorState, FormField, Input, Skeleton, cn } from '@medro/design-system';
+import { Card, CardHeader, EmptyState, ErrorState, FormField, Input, Segmented, Skeleton } from '@medro/design-system';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
 import { SearchX } from 'lucide-react';
@@ -32,38 +32,21 @@ export function SearchPage() {
   const results = useQuery(searchQuery(q, { types: search.type ? [search.type] : undefined, limit: 20 }));
   const groups = SEARCH_TYPES.map((type) => [type, results.data?.[type] ?? []] as const).filter(([, hits]) => hits.length > 0);
 
-  const filters: ReadonlyArray<[SearchType | undefined, string]> = [
-    [undefined, t('search.type.all')],
-    ...SEARCH_TYPES.map((type) => [type, t(SEARCH_TYPE_LABEL[type])] as [SearchType, string]),
-  ];
-
   return (
     <div className="flex flex-col gap-4 p-6">
-      <h1 className="text-2xl font-semibold text-fg">{t('search.title')}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('search.title')}</h1>
 
       <div className="flex max-w-3xl flex-col gap-3">
         <FormField label={t('search.label')}>
           <Input type="search" value={term} placeholder={t('search.placeholder')} onChange={(event) => setTerm(event.target.value)} />
         </FormField>
-        <div role="group" aria-label={t('search.filter')} className="flex flex-wrap gap-1">
-          {filters.map(([type, label]) => {
-            const active = search.type === type;
-            return (
-              <button
-                key={type ?? 'all'}
-                type="button"
-                aria-pressed={active}
-                onClick={() => void navigate({ search: (previous) => ({ ...previous, type }), replace: true })}
-                className={cn(
-                  'h-8 rounded-md border px-3 text-sm font-medium transition-colors duration-fast',
-                  active ? 'border-action bg-selected text-fg-link' : 'border-line text-fg-secondary hover:bg-hover hover:text-fg',
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+        <Segmented
+          label={t('search.filter')}
+          value={search.type ?? 'all'}
+          onChange={(next) => void navigate({ search: (previous) => ({ ...previous, type: next === 'all' ? undefined : (next as SearchType) }), replace: true })}
+          options={[{ value: 'all', label: t('search.type.all') }, ...SEARCH_TYPES.map((type) => ({ value: type, label: t(SEARCH_TYPE_LABEL[type]) }))]}
+          className="w-fit"
+        />
       </div>
 
       <div className="flex max-w-3xl flex-col gap-4">

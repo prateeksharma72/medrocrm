@@ -1,12 +1,13 @@
-import { Card, CardHeader, EmptyState, Select, Skeleton, cn, tokens } from '@medro/design-system';
+import { Card, CardHeader, EmptyState, Select, Skeleton, cn } from '@medro/design-system';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { TrendingUp } from 'lucide-react';
 import { useMemo } from 'react';
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import { useT } from '../../../shared/i18n/useT';
 import { directoryQuery } from '../../leads/api';
 import { attainmentQuery, compactMoney, forecastQuery, money, pipelinesWithStagesQuery } from '../api';
+import { ChartGradients, ChartLegend, areaProps, axisProps, chartCursor, glassTooltip, gridProps, palette } from '../../reports/components/charts';
 
 const route = getRouteApi('/app/forecast');
 
@@ -64,12 +65,11 @@ export function ForecastPage() {
     return [...totals.values()].sort((a, b) => b.weighted - a.weighted);
   }, [forecast.data, groupByOwner]);
 
-  const palette = tokens.color.chart.categorical;
 
   return (
     <div className="flex flex-col gap-6 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-fg">{t('forecast.title')}</h1>
+        <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('forecast.title')}</h1>
         <div className="flex items-center gap-2">
           <div className="w-44">
             <Select
@@ -95,8 +95,8 @@ export function ForecastPage() {
             aria-pressed={groupByOwner}
             onClick={() => setSearch({ groupBy: groupByOwner ? undefined : 'owner' })}
             className={cn(
-              'h-control rounded-md border px-3 text-base font-medium transition-colors duration-fast',
-              groupByOwner ? 'border-action bg-selected text-fg-link' : 'border-line text-fg-secondary hover:bg-hover hover:text-fg',
+              'h-control rounded-full px-4 text-sm font-medium transition-colors duration-fast',
+              groupByOwner ? 'bg-selected text-fg-link shadow-sm' : 'glass-2 text-fg-secondary hover:text-fg',
             )}
           >
             {t('forecast.byOwner')}
@@ -113,29 +113,34 @@ export function ForecastPage() {
             <EmptyState icon={TrendingUp} title={t('forecast.empty')} description={t('forecast.emptyBody')} />
           ) : (
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
-                <CartesianGrid stroke={tokens.color.chart.grid} vertical={false} />
-                <XAxis dataKey="period" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: tokens.color.chart.axis }} />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  width={64}
-                  tick={{ fontSize: 12, fill: tokens.color.chart.axis }}
-                  tickFormatter={(value: number) => compactMoney(value)}
+              <AreaChart data={chartData} margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+                <ChartGradients />
+                <CartesianGrid {...gridProps} />
+                <XAxis
+                  dataKey="period"
+                  {...axisProps}
+                  tickFormatter={(value: string) => t.date(`${value}T00:00:00`, { month: 'short', year: '2-digit' })}
                 />
-                <ChartTooltip
-                  cursor={{ fill: tokens.color.bg.hover }}
-                  contentStyle={{ borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: tokens.color.border.default, fontSize: 12 }}
-                  formatter={(value: number, name: string) => [money(value), name]}
-                />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="commit" stackId="forecast" name={t('deals.forecast.commit')} fill={palette['1']} radius={[0, 0, 0, 0]} />
-                <Bar dataKey="bestCase" stackId="forecast" name={t('deals.forecast.bestCase')} fill={palette['2']} />
-                <Bar dataKey="pipeline" stackId="forecast" name={t('deals.forecast.pipeline')} fill={palette['3']} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="weighted" name={t('forecast.weightedSeries')} fill={palette['11']} radius={[4, 4, 0, 0]} />
-              </BarChart>
+                <YAxis {...axisProps} width={64} tickFormatter={(value: number) => compactMoney(value)} />
+                <ChartTooltip cursor={chartCursor} content={glassTooltip((value) => money(value))} />
+
+                <Area dataKey="commit" stackId="forecast" name={t('deals.forecast.commit')} {...areaProps('1')} />
+                <Area dataKey="bestCase" stackId="forecast" name={t('deals.forecast.bestCase')} {...areaProps('2')} />
+                <Area dataKey="pipeline" stackId="forecast" name={t('deals.forecast.pipeline')} {...areaProps('3')} />
+                <Area dataKey="weighted" name={t('forecast.weightedSeries')} {...areaProps('4')} />
+              </AreaChart>
             </ResponsiveContainer>
           )}
+          {chartData.length > 0 ? (
+            <ChartLegend
+              items={[
+                { name: t('deals.forecast.commit'), color: palette['1'] },
+                { name: t('deals.forecast.bestCase'), color: palette['2'] },
+                { name: t('deals.forecast.pipeline'), color: palette['3'] },
+                { name: t('forecast.weightedSeries'), color: palette['4'] },
+              ]}
+            />
+          ) : null}
         </div>
       </Card>
 
