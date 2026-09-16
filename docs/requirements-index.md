@@ -370,6 +370,8 @@ disagree with the first, and the audit log is the copy with no UPDATE grant.
 
 ## FR-15 Mobile and Accessibility
 
+**Web (feature 13).** The whole app is covered end to end by 73 Playwright flows against the real stack, including `web/e2e/golden.spec.ts` (lead to sent quote in one flow) and axe in light and dark on every feature. Pages load with their routes, so the entry chunk is 151 kB gzipped.
+
 **Web (feature 12).** The phone layout is built on the same routes: bottom tabs replace the rail below `md`, the leads list becomes cards, and no page scrolls sideways at 390px. Covered by `web/e2e/mobile.spec.ts` (4 flows), with axe on every feature suite in light and dark.
 
 | ID | Requirement | Priority | Status |

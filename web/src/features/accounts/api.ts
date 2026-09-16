@@ -216,3 +216,10 @@ export function daysUntil(date: string | null | undefined): number | null {
   const target = new Date(`${date}T00:00:00Z`).getTime();
   return Math.round((target - Date.now()) / 86_400_000);
 }
+
+/** Record tabs, here rather than on the pages so the routes can stay lazy. */
+export const ACCOUNT_TABS = ['overview', 'contacts', 'deals', 'timeline', 'tasks', 'subscription', 'files'] as const;
+export type AccountTab = (typeof ACCOUNT_TABS)[number];
+
+export const CONTACT_TABS = ['overview', 'timeline', 'tasks', 'files'] as const;
+export type ContactTab = (typeof CONTACT_TABS)[number];

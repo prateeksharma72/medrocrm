@@ -17,8 +17,9 @@ import { HealthCell } from './AccountsListPage';
 
 const route = getRouteApi('/app/accounts/$accountId');
 
-export const ACCOUNT_TABS = ['overview', 'contacts', 'deals', 'timeline', 'tasks', 'subscription', 'files'] as const;
-export type AccountTab = (typeof ACCOUNT_TABS)[number];
+import { ACCOUNT_TABS, type AccountTab } from '../api';
+
+export { ACCOUNT_TABS, type AccountTab };
 
 const TAB_LABEL: Record<AccountTab, MessageKey> = {
   overview: 'accounts.tabs.overview',

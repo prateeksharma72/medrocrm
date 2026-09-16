@@ -1,34 +1,15 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { createRootRouteWithContext, createRoute, createRouter, Outlet, redirect } from '@tanstack/react-router';
+import type { ComponentType } from 'react';
+import { createRootRouteWithContext, createRoute, createRouter, lazyRouteComponent, Outlet, redirect } from '@tanstack/react-router';
 import { z } from 'zod';
 import { account360Query, contactQuery } from '../features/accounts/api';
-import { ACCOUNT_TABS, AccountRecordPage } from '../features/accounts/pages/AccountRecordPage';
-import { AccountsListPage } from '../features/accounts/pages/AccountsListPage';
-import { CONTACT_TABS, ContactRecordPage } from '../features/accounts/pages/ContactRecordPage';
-import { ContactsListPage } from '../features/accounts/pages/ContactsListPage';
-import { TasksPage } from '../features/activities/pages/TasksPage';
+import { ACCOUNT_TABS, CONTACT_TABS } from '../features/accounts/api';
 import { dealQuery, pipelinesWithStagesQuery } from '../features/deals/api';
-import { DEAL_TABS, DealRecordPage } from '../features/deals/pages/DealRecordPage';
-import { DealsPage } from '../features/deals/pages/DealsPage';
-import { ForecastPage } from '../features/deals/pages/ForecastPage';
+import { DEAL_TABS } from '../features/deals/api';
 import { LEAD_TABS, leadQuery, leadViewsQuery } from '../features/leads/api';
 import { quoteQuery } from '../features/quotes/api';
-import { QuoteBuilderPage } from '../features/quotes/pages/QuoteBuilderPage';
-import { QuotesPage } from '../features/quotes/pages/QuotesPage';
-import { DashboardPage } from '../features/reports/pages/DashboardPage';
-import { ReportsPage } from '../features/reports/pages/ReportsPage';
 import { preferencesQuery } from '../features/notifications/api';
-import { NotificationPreferencesPage } from '../features/notifications/pages/NotificationPreferencesPage';
-import { NotificationsPage } from '../features/notifications/pages/NotificationsPage';
-import { SearchPage } from '../features/search/pages/SearchPage';
 import { SettingsFrame } from '../features/settings/components/SettingsFrame';
-import { AuditPage } from '../features/settings/pages/AuditPage';
-import { FieldsPage } from '../features/settings/pages/FieldsPage';
-import { ImportPage } from '../features/settings/pages/ImportPage';
-import { PipelinesPage } from '../features/settings/pages/PipelinesPage';
-import { UsersPage } from '../features/settings/pages/UsersPage';
-import { LeadRecordPage } from '../features/leads/pages/LeadRecordPage';
-import { LeadsListPage } from '../features/leads/pages/LeadsListPage';
 import { meQuery } from '../shared/auth/me';
 import type { MessageKey } from '../shared/i18n/messages';
 import { tokenStore } from '../shared/auth/tokens';
@@ -36,8 +17,38 @@ import { AuthLayout } from './auth/AuthLayout';
 import { AcceptInvitePage } from './auth/AcceptInvitePage';
 import { LoginPage } from './auth/LoginPage';
 import { NotFound, RouteError } from './errors';
-import { SessionsPage, sessionsQuery } from './settings/SessionsPage';
+import { sessionsQuery } from './settings/SessionsPage';
 import { AppShell } from './shell/AppShell';
+
+
+/**
+ * Every page loads with its route: charts, the deal board and the note editor
+ * are the three heavy dependencies, and none of them belongs in the chunk that
+ * renders the sign-in screen.
+ */
+const DashboardPage = lazyRouteComponent(() => import('../features/reports/pages/DashboardPage'), 'DashboardPage');
+const ReportsPage = lazyRouteComponent(() => import('../features/reports/pages/ReportsPage'), 'ReportsPage');
+const SearchPage = lazyRouteComponent(() => import('../features/search/pages/SearchPage'), 'SearchPage');
+const NotificationsPage = lazyRouteComponent(() => import('../features/notifications/pages/NotificationsPage'), 'NotificationsPage');
+const NotificationPreferencesPage = lazyRouteComponent(() => import('../features/notifications/pages/NotificationPreferencesPage'), 'NotificationPreferencesPage');
+const UsersPage = lazyRouteComponent(() => import('../features/settings/pages/UsersPage'), 'UsersPage');
+const PipelinesPage = lazyRouteComponent(() => import('../features/settings/pages/PipelinesPage'), 'PipelinesPage');
+const FieldsPage = lazyRouteComponent(() => import('../features/settings/pages/FieldsPage'), 'FieldsPage');
+const ImportPage = lazyRouteComponent(() => import('../features/settings/pages/ImportPage'), 'ImportPage');
+const AuditPage = lazyRouteComponent(() => import('../features/settings/pages/AuditPage'), 'AuditPage');
+const LeadsListPage = lazyRouteComponent(() => import('../features/leads/pages/LeadsListPage'), 'LeadsListPage');
+const LeadRecordPage = lazyRouteComponent(() => import('../features/leads/pages/LeadRecordPage'), 'LeadRecordPage');
+const DealsPage = lazyRouteComponent(() => import('../features/deals/pages/DealsPage'), 'DealsPage');
+const DealRecordPage = lazyRouteComponent(() => import('../features/deals/pages/DealRecordPage'), 'DealRecordPage');
+const ForecastPage = lazyRouteComponent(() => import('../features/deals/pages/ForecastPage'), 'ForecastPage');
+const AccountsListPage = lazyRouteComponent(() => import('../features/accounts/pages/AccountsListPage'), 'AccountsListPage');
+const AccountRecordPage = lazyRouteComponent(() => import('../features/accounts/pages/AccountRecordPage'), 'AccountRecordPage');
+const ContactsListPage = lazyRouteComponent(() => import('../features/accounts/pages/ContactsListPage'), 'ContactsListPage');
+const ContactRecordPage = lazyRouteComponent(() => import('../features/accounts/pages/ContactRecordPage'), 'ContactRecordPage');
+const TasksPage = lazyRouteComponent(() => import('../features/activities/pages/TasksPage'), 'TasksPage');
+const QuotesPage = lazyRouteComponent(() => import('../features/quotes/pages/QuotesPage'), 'QuotesPage');
+const QuoteBuilderPage = lazyRouteComponent(() => import('../features/quotes/pages/QuoteBuilderPage'), 'QuoteBuilderPage');
+const SessionsPage = lazyRouteComponent(() => import('./settings/SessionsPage'), 'SessionsPage');
 
 export interface RouterContext {
   readonly queryClient: QueryClient;
@@ -125,7 +136,7 @@ export const reportsRoute = createRoute({
 // --- settings (FR-01.4, FR-01.6, FR-04.1, FR-12.2, FR-12.4, FR-14.1) ----------------
 
 /** A settings page inside the console frame, refused politely without its capability. */
-function inSettings(Page: () => JSX.Element, requires?: string) {
+function inSettings(Page: ComponentType, requires?: string) {
   return function SettingsRoute() {
     return (
       <SettingsFrame requires={requires}>

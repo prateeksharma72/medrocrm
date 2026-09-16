@@ -52,8 +52,9 @@ import { useAddLineItem, useMoveStage, useRemoveLineItem, useUpdateDeal } from '
 
 const route = getRouteApi('/app/deals/$dealId');
 
-export const DEAL_TABS = ['overview', 'lineItems', 'timeline', 'quotes', 'tasks', 'history'] as const;
-export type DealTab = (typeof DEAL_TABS)[number];
+import { DEAL_TABS, type DealTab } from '../api';
+
+export { DEAL_TABS, type DealTab };
 
 const TAB_LABEL: Record<DealTab, MessageKey> = {
   overview: 'deals.record.tabs.overview',

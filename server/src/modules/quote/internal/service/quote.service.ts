@@ -494,16 +494,16 @@ export class QuoteService {
 
     if (scope !== 'all') {
       params.push(principal.userId);
-      where.push(`q.owner_id = ${params.length}`);
+      where.push(`q.owner_id = $${params.length}`);
     }
     if (options.status) {
       params.push(options.status);
-      where.push(`q.status = ${params.length}`);
+      where.push(`q.status = $${params.length}`);
     }
     if (options.cursor) {
       const [createdAt, id] = options.cursor.split('|');
       params.push(createdAt, id);
-      where.push(`(q.created_at, q.id) < (${params.length - 1}::timestamptz, ${params.length}::uuid)`);
+      where.push(`(q.created_at, q.id) < ($${params.length - 1}::timestamptz, $${params.length}::uuid)`);
     }
     params.push(limit + 1);
 
@@ -512,7 +512,7 @@ export class QuoteService {
         `SELECT ${QUOTE_COLUMNS} FROM quote q
           WHERE ${where.join(' AND ')}
           ORDER BY q.created_at DESC, q.id DESC
-          LIMIT ${params.length}`,
+          LIMIT $${params.length}`,
         params,
       ),
     );

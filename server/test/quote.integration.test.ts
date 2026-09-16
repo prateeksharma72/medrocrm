@@ -276,6 +276,26 @@ describe('quote: price book, builder, approval', () => {
 
   // --- FR-07.3 builder, versions, send --------------------------------------
 
+  it('FR-07.1: the list returns the quotes a user may see, newest first', async () => {
+    const { opportunityId } = await deal();
+    const created = await asUser(manager, () =>
+      h.quotes.create(managerP, { opportunityId, lines: [{ productId: PRODUCT.seniorJava, quantity: 1 }] }),
+    );
+
+    // Manager scope and owner scope build different SQL, and a placeholder that
+    // is not a placeholder fails only at runtime: the list answered 500 on every
+    // call until this was covered.
+    const all = await asUser(manager, () => h.quotes.list(managerP, {}));
+    expect(all.items.map((quote) => quote.id)).toContain(created.quoteId);
+
+    const asRep = await asUser(rep, () => h.quotes.list(repP, { limit: 5 }));
+    expect(asRep.items.map((quote) => quote.id)).not.toContain(created.quoteId);
+
+    const drafts = await asUser(manager, () => h.quotes.list(managerP, { status: 'draft' }));
+    expect(drafts.items.every((quote) => quote.status === 'draft')).toBe(true);
+    expect(drafts.items.map((quote) => quote.id)).toContain(created.quoteId);
+  });
+
   it('FR-07.3: a quote carries lines, discounts, validity, terms and milestones', async () => {
     const { opportunityId } = await deal('IN');
     const created = await asUser(manager, () =>

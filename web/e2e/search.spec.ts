@@ -38,6 +38,9 @@ test.beforeAll(async () => {
 });
 
 async function openPalette(page: Page, text: string) {
+  // The shell owns the shortcut, and pages load with their route: wait for the
+  // topbar before pressing, or the key lands while the route is still resolving.
+  await expect(page.getByRole('button', { name: 'Search and commands' })).toBeVisible();
   await page.keyboard.press('Control+K');
   const input = page.getByPlaceholder('Search records or type a command…');
   await expect(input).toBeVisible();

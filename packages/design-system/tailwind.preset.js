@@ -27,6 +27,17 @@ const statusPair = (scope, key) => ({ bg: v(`status-${scope}-${key}-bg`), fg: v(
 const spacingKeys = Object.keys(foundation.space);
 const spacing = Object.fromEntries(spacingKeys.map((key) => [key.replace('-', '.'), v(`space-${key}`)]));
 
+// The space tokens name the steps the design actually uses; the scale they sit
+// on is one step = `space.1` (4px), and Tailwind's numeric utilities are on that
+// same grid. The remaining steps are derived from the token rather than left
+// undefined, because a utility that does not exist fails silently: `h-72` on a
+// chart wrapper produced a 0px-tall chart that still passed every test.
+const stepPx = parseFloat(foundation.space['1'].$value);
+for (const step of [3.5, 7, 9, 11, 18, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 72, 80, 96]) {
+  const key = String(step);
+  if (!(key in spacing)) spacing[key] = `${(step * stepPx) / 16}rem`;
+}
+
 export default {
   darkMode: ['selector', '[data-theme="dark"]'],
   theme: {

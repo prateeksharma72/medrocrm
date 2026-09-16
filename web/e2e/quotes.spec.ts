@@ -70,6 +70,11 @@ test('FR-07.1 / FR-07.2: a quote starts from a deal, and its lines drive the tot
   await expect(page.getByText('Quote saved', { exact: true })).toBeVisible();
   // The figure appears as both subtotal and net until tax applies.
   await expect(page.getByText('3,50,000').first()).toBeVisible();
+
+  // The list is its own query: it must show the quote the builder just saved.
+  const number = (await page.getByRole('heading', { level: 1 }).textContent())?.trim() ?? '';
+  await page.goto('/quotes');
+  await expect(page.getByRole('grid', { name: 'Quotes' }).getByText(number)).toBeVisible();
 });
 
 test('FR-07.4: sending a discounted quote asks for approval, and a manager decides it', async ({ page }) => {

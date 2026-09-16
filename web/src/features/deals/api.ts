@@ -354,3 +354,7 @@ export function compactMoney(amount: string | number, currency = 'INR', locale =
   const value = typeof amount === 'string' ? Number(amount) : amount;
   return new Intl.NumberFormat(locale, { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(value);
 }
+
+/** The tabs on a deal record. Here rather than on the page so the route can stay lazy. */
+export const DEAL_TABS = ['overview', 'lineItems', 'timeline', 'quotes', 'tasks', 'history'] as const;
+export type DealTab = (typeof DEAL_TABS)[number];

@@ -16,8 +16,9 @@ import { useUpdateContact } from '../mutations';
 
 const route = getRouteApi('/app/contacts/$contactId');
 
-export const CONTACT_TABS = ['overview', 'timeline', 'tasks', 'files'] as const;
-export type ContactTab = (typeof CONTACT_TABS)[number];
+import { CONTACT_TABS, type ContactTab } from '../api';
+
+export { CONTACT_TABS, type ContactTab };
 
 const TAB_LABEL: Record<ContactTab, MessageKey> = {
   overview: 'contacts.tabs.overview',

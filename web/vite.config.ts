@@ -32,9 +32,17 @@ export default defineConfig({
     rollupOptions: {
       output: {
         // Stable vendor chunks cache across deploys; route chunks stay small.
-        manualChunks: {
-          react: ['react', 'react-dom'],
-          tanstack: ['@tanstack/react-router', '@tanstack/react-query'],
+        // Vendors are chunked by package rather than by name so the split holds
+        // for workspace dependencies too (tiptap and recharts arrive through
+        // @medro/design-system, not through this package.json).
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (/[\/]react(-dom)?[\/]/.test(id)) return 'react';
+          if (id.includes('@tanstack')) return 'tanstack';
+          if (id.includes('recharts') || id.includes('d3-') || id.includes('victory-vendor')) return 'charts';
+          if (id.includes('@dnd-kit')) return 'dnd';
+          if (id.includes('@tiptap') || id.includes('prosemirror')) return 'editor';
+          return undefined;
         },
       },
     },

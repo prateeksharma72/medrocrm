@@ -36,7 +36,7 @@ Last updated: 2026-09-14 — end of "Day 5: quotes and approval, reporting, sear
 | **`data` (FR-12.2, FR-12.3)** | **Done** for lead import and four-object export |
 | **Security pass (NFR-04)** | Application controls done; infrastructure controls are Terraform's |
 | **OpenAPI + `packages/api-client`** | **Done** — generated, committed, smoke-tested |
-| Web SPA | Empty scaffold |
+| Web SPA | **Done** - 13 features, 73 Playwright flows against the real stack |
 
 **Tests: 204 unit + 474 integration + 5 api-client. Final Day 5 run: 472 passed,
 2 failed.** Both failures are performance budgets measured while the whole
@@ -53,7 +53,7 @@ part of the integration run.
 Built feature by feature; each row closes with typecheck + lint + its Playwright
 pass green and a commit.
 
-**RESUME AT: feature 13 — E2E golden flows + polish.**
+**The frontend build is complete: features 1-13 are done, tagged `v0.1.0-web`.**
 
 | # | Feature | State |
 |---|---|---|
@@ -69,9 +69,37 @@ pass green and a commit.
 | 10 | Search | **Done** |
 | 11 | Settings (admin console) | **Done** |
 | 12 | Mobile pass | **Done** |
-| 13 | E2E golden flows + polish | Not started |
+| 13 | E2E golden flows + polish | **Done** |
 
-### Feature 12 — Mobile pass
+### Feature 13 - Golden flows, bundle and deliverables
+
+- **The golden flow (`web/e2e/golden.spec.ts`):** one lead captured, qualified,
+  converted, quoted and sent, then checked on the board and on the account 360.
+  Every feature has its own suite; this one exists to prove they join up.
+- **Two real bugs the feature suites had missed:**
+  - `GET /quotes` answered 500 on every call - the list SQL built `q.owner_id = 1`
+    and `LIMIT 1` instead of `$1`, so the parameters bound to nothing. The quotes
+    page had only ever been tested through the approvals queue and the builder;
+    the spec now asserts the list shows the quote it just created.
+  - The preset REPLACES Tailwind spacing with the token scale, so `h-72` and
+    `h-80` were not small - they did not exist, and the dashboard and forecast
+    charts rendered 0px tall while every test passed. 106 such utilities were in
+    use across the app and the design system. The scale is now derived from the
+    token step (`space.1` = 4px), and
+    `packages/design-system/src/test/tailwind-scale.test.ts` fails if source ever
+    uses a step the preset does not define.
+- **Bundle (NFR-02):** every page now loads with its route (`lazyRouteComponent`),
+  and vendors are chunked by package so the split survives workspace deps. The
+  entry chunk went from 1,617 kB (454 kB gzip) to 529 kB (151 kB gzip); charts
+  (382 kB), the editor (301 kB) and dnd-kit (43 kB) load with the pages that use
+  them. Record tab constants moved into the feature api modules so naming a
+  route no longer imports its page.
+- **Screenshots:** `docs/screenshots/` - leads list, lead record, Kanban, deal
+  record, account 360, quote builder, founder dashboard, Settings > Pipelines and
+  the phone leads view, all produced by `web/e2e/screenshots.spec.ts` against the
+  real stack.
+
+### Feature 12 - Mobile pass
 
 - **Bottom tabs (FR-15.1):** below `md` the rail is gone, so the first four
   navigation items become bottom tabs, with More opening the command palette —
