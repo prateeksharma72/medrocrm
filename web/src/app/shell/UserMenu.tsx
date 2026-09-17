@@ -20,7 +20,7 @@ export async function signOut(queryClient: QueryClient, navigate: UseNavigateRes
   await navigate({ to: '/login', search: {} });
 }
 
-export function UserMenu() {
+export function UserMenu({ compact = false }: { compact?: boolean }) {
   const t = useT();
   const me = useMe();
   const navigate = useNavigate();
@@ -50,15 +50,24 @@ export function UserMenu() {
         </span>
       }
       items={items}
+      side="top"
+      align="center"
       trigger={
         <button
           type="button"
           aria-label={t('user.menu')}
-          className="glass-1 flex h-control items-center gap-2 rounded-full pl-1.5 pr-3 text-sm font-medium text-fg transition-colors duration-fast hover:bg-surface/75"
+          className="flex w-full min-w-0 items-center gap-2.5 rounded-lg p-1.5 text-left text-sm text-fg transition-colors duration-fast hover:bg-hover"
         >
           <Avatar name={me.user.fullName} size="md" />
-          <span className="hidden max-w-32 truncate sm:block">{me.user.fullName}</span>
-          <ChevronDown className="size-4 shrink-0 text-fg-muted" aria-hidden />
+          {compact ? null : (
+            <>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{me.user.fullName}</span>
+                <span className="block truncate text-xs text-fg-muted">{me.user.email}</span>
+              </span>
+              <ChevronDown className="size-4 shrink-0 text-fg-muted" aria-hidden />
+            </>
+          )}
         </button>
       }
     />

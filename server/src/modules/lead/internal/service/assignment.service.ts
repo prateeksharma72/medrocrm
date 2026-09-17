@@ -32,6 +32,8 @@ export interface AssignmentCandidate {
   readonly territoryId: string | null;
   readonly sourceId: string;
   readonly subSourceId: string | null;
+  /** Who is creating the lead, when a person is. The simulator and system paths pass nothing. */
+  readonly createdBy?: string | null;
 }
 
 export interface AssignmentOutcome {
@@ -110,7 +112,7 @@ export class AssignmentService {
       };
     }
 
-    const pool = await this.poolFor(rule);
+    const pool = await this.poolFor(rule, candidate.createdBy ?? null);
     if (pool.length === 0) {
       return {
         ownerId: null,
@@ -224,7 +226,7 @@ export class AssignmentService {
   }
 
   /** The round-robin pool: explicit targets, or the target team's members. */
-  private async poolFor(rule: RuleRow): Promise<string[]> {
+  private async poolFor(rule: RuleRow, createdBy: string | null): Promise<string[]> {
     const explicit = await this.db.read('assignment.targets', async ({ client }) =>
       client.query<{ user_id: string }>(
         `SELECT t.user_id
@@ -242,18 +244,36 @@ export class AssignmentService {
       return explicit.rows.map((row) => row.user_id);
     }
 
-    if (!rule.target_team_id) return [];
+    if (rule.target_team_id) {
+      const team = await this.db.read('assignment.team', async ({ client }) =>
+        client.query<{ id: string }>(
+          `SELECT id FROM app_user
+            WHERE team_id = $1 AND status = 'active' AND deleted_at IS NULL
+            ORDER BY id ASC`,
+          [rule.target_team_id],
+        ),
+      );
 
-    const team = await this.db.read('assignment.team', async ({ client }) =>
+      return team.rows.map((row) => row.id);
+    }
+
+    // A rule with neither targets nor a team routes nowhere. The one owner it
+    // can still name is a rep entering their own lead: it lands with them, not
+    // in a queue they may not be able to work. Anyone whose lead.write reaches
+    // every record (admins, imports run by them) leaves it unassigned, as before.
+    if (!createdBy) return [];
+    const creator = await this.db.read('assignment.creator', async ({ client }) =>
       client.query<{ id: string }>(
-        `SELECT id FROM app_user
-          WHERE team_id = $1 AND status = 'active' AND deleted_at IS NULL
-          ORDER BY id ASC`,
-        [rule.target_team_id],
+        `SELECT u.id
+           FROM app_user u
+           JOIN role_permission rp ON rp.role_id = u.role_id
+           JOIN permission p ON p.id = rp.permission_id AND p.key = 'lead.write'
+          WHERE u.id = $1 AND u.status = 'active' AND u.deleted_at IS NULL AND rp.scope <> 'all'`,
+        [createdBy],
       ),
     );
 
-    return team.rows.map((row) => row.id);
+    return creator.rows.map((row) => row.id);
   }
 
   /**

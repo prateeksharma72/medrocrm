@@ -36,7 +36,7 @@ export function ComposeBar({ relatedType, relatedId }: { relatedType: RelatedTyp
   ];
 
   return (
-    <section className="glass-2" aria-label={t('activities.compose')}>
+    <section className="card" aria-label={t('activities.compose')}>
       <div role="group" aria-label={t('activities.compose')} className="flex gap-1 border-b border-line p-1.5">
         {tabs.map(([key, label, Icon]) => (
           <button

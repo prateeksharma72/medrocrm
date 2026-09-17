@@ -26,7 +26,7 @@ export function NotificationsPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-2 pt-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-2 pt-4">
         <div className="flex items-center gap-3">
           <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('notifications.title')}</h1>
           {unread > 0 ? <Badge tone="info">{t('notifications.unreadCount', { count: unread })}</Badge> : null}

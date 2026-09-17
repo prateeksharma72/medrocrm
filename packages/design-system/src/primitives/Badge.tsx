@@ -20,13 +20,24 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   readonly icon?: ReactNode;
 }
 
+const DOT: Record<Tone, string> = {
+  neutral: 'text-fg-muted',
+  info: 'text-info-fg',
+  success: 'text-success-fg',
+  warning: 'text-warning-fg',
+  danger: 'text-danger-fg',
+  violet: 'text-violet-fg',
+  teal: 'text-teal-fg',
+  brand: 'text-fg',
+};
+
 export function Badge({ tone = 'neutral', icon, className, children, ...props }: BadgeProps) {
   return (
     <span
-      className={cn('inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium', TONE[tone], className)}
+      className={cn('inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-2 text-xs font-medium text-fg-secondary', className)}
       {...props}
     >
-      {icon}
+      {icon ?? <span aria-hidden className={cn('size-1.5 rounded-full bg-current', DOT[tone])} />}
       {children}
     </span>
   );
@@ -79,10 +90,10 @@ export function StatusPill<K extends StatusKind>({ kind, value, label, icon, cla
   const text = label ?? String(value).replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
   return (
     <span
-      className={cn('inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium', classes, className)}
+      className={cn('inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-2 text-xs font-medium text-fg-secondary', className)}
       {...props}
     >
-      {icon ?? <span aria-hidden className="size-1.5 rounded-full bg-current opacity-70" />}
+      {icon ?? <span aria-hidden className={cn('size-1.5 rounded-full bg-current', classes.split(' ').filter((c) => c.startsWith('text-')))} />}
       {text}
     </span>
   );

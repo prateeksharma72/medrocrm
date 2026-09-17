@@ -135,7 +135,7 @@ export function ImportPage() {
   const current = batch.data;
 
   return (
-    <div className="flex flex-col gap-6 p-6">
+    <div className="flex flex-col gap-4 px-6 pb-6 pt-4">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('settings.import.title')}</h1>
         <p className="mt-1 max-w-3xl text-sm text-fg-muted">{t('settings.import.help')}</p>

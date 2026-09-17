@@ -143,6 +143,7 @@ export class LeadService {
               territoryId: input.territoryId ?? null,
               sourceId: input.sourceId,
               subSourceId: input.subSourceId ?? null,
+              createdBy: tx.context.userId ?? null,
             },
             { consumeRoundRobin: true },
           );

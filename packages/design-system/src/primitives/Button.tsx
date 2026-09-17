@@ -17,7 +17,7 @@ export const buttonVariants = cva(
       variant: {
         // One dark CTA per view; everything else is glass or nothing.
         primary: 'bg-action text-action-on shadow-sm hover:bg-action-hover',
-        secondary: 'glass-flat text-fg shadow-sm hover:bg-surface/75 hover:border-glass-highlight',
+        secondary: 'border border-line bg-surface text-fg hover:border-line-strong hover:bg-hover',
         ghost: 'text-fg-secondary hover:bg-hover hover:text-fg',
         danger: 'border border-danger-border bg-danger-bg text-danger-fg hover:bg-danger hover:text-action-on',
         link: 'h-auto px-0 text-fg-link underline-offset-2 hover:underline',

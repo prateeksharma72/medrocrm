@@ -3,41 +3,50 @@
     "brand": {
       "50": {
         "$type": "color",
-        "$value": "#EFF6FF"
+        "$value": "#F4F4F0"
       },
       "100": {
         "$type": "color",
-        "$value": "#DBEAFE"
+        "$value": "#EAEAE4"
+      },
+      "200": {
+        "$type": "color",
+        "$value": "#D5D5CF",
+        "value": "#D5D5CF"
+      },
+      "400": {
+        "$type": "color",
+        "$value": "#A8A8A0",
+        "value": "#A8A8A0"
       },
       "500": {
         "$type": "color",
-        "$value": "#2563EB"
+        "$value": "#3A3A3A"
       },
       "700": {
         "$type": "color",
-        "$value": "#1D4ED8"
+        "$value": "#1F1F1F"
       },
       "900": {
         "$type": "color",
-        "$value": "#0B1220"
+        "$value": "#111111"
       }
     },
     "accent": {
       "500": {
         "$type": "color",
-        "$value": "#2563EB",
-        "$description": "Links, active nav, progress and selected tabs"
+        "$value": "#111111",
+        "$description": "Emphasis is black; colour is for status"
       }
     },
     "action": {
       "primary": {
         "$type": "color",
-        "$value": "{color.brand.900}"
+        "$value": "#111111"
       },
       "primary-hover": {
         "$type": "color",
-        "$value": "#1E293B",
-        "$description": "The navy CTA lightens rather than shifting hue"
+        "$value": "#2B2B2B"
       },
       "on-primary": {
         "$type": "color",
@@ -47,7 +56,7 @@
     "bg": {
       "canvas": {
         "$type": "color",
-        "$value": "#EEF3FF"
+        "$value": "#FFFFFF"
       },
       "surface": {
         "$type": "color",
@@ -55,39 +64,40 @@
       },
       "subtle": {
         "$type": "color",
-        "$value": "#F1F5F9"
+        "$value": "#F4F4F0",
+        "$description": "The stats strip and quiet panels"
       },
       "inset": {
         "$type": "color",
-        "$value": "#E2E8F0"
+        "$value": "#EBEBE5"
       },
       "hover": {
         "$type": "color",
-        "$value": "rgba(255, 255, 255, 0.55)"
+        "$value": "#F4F4F0"
       },
       "selected": {
         "$type": "color",
-        "$value": "#DBEAFE"
+        "$value": "#EFEFEA",
+        "$description": "Active navigation item"
       },
       "overlay": {
         "$type": "color",
-        "$value": "rgba(15, 23, 42, 0.25)",
-        "$description": "Dialog scrim; the dialog itself also blurs what is behind it"
+        "$value": "rgba(17, 17, 17, 0.32)"
       }
     },
     "text": {
       "primary": {
         "$type": "color",
-        "$value": "#0F172A"
+        "$value": "#111111"
       },
       "secondary": {
         "$type": "color",
-        "$value": "#475569"
+        "$value": "#3D3D3D"
       },
       "muted": {
         "$type": "color",
-        "$value": "#64748B",
-        "$description": "4.6:1 on white and on glass-1 over the canvas (WCAG AA)"
+        "$value": "#6B6B66",
+        "$description": "5.1:1 on white, 4.7:1 on subtle"
       },
       "inverse": {
         "$type": "color",
@@ -95,135 +105,134 @@
       },
       "link": {
         "$type": "color",
-        "$value": "#1D4ED8",
-        "$description": "AA on white and on the selected tint"
+        "$value": "#111111"
       }
     },
     "border": {
       "default": {
         "$type": "color",
-        "$value": "rgba(15, 23, 42, 0.08)"
+        "$value": "#E7E7E2"
       },
       "strong": {
         "$type": "color",
-        "$value": "rgba(15, 23, 42, 0.14)"
+        "$value": "#D5D5CF"
       },
       "subtle": {
         "$type": "color",
-        "$value": "rgba(255, 255, 255, 0.60)"
+        "$value": "#F0F0EB"
       },
       "focus": {
         "$type": "color",
-        "$value": "{color.brand.500}"
+        "$value": "#111111"
       }
     },
     "semantic": {
       "success": {
         "base": {
           "$type": "color",
-          "$value": "#16A34A"
+          "$value": "#1E7A45"
         },
         "fg": {
           "$type": "color",
-          "$value": "#15803D"
+          "$value": "#1A6B3C"
         },
         "bg": {
           "$type": "color",
-          "$value": "#DCFCE7"
+          "$value": "#E8F3EC"
         },
         "border": {
           "$type": "color",
-          "$value": "rgba(22, 163, 74, 0.20)"
+          "$value": "#CFE6D8"
         }
       },
       "warning": {
         "base": {
           "$type": "color",
-          "$value": "#D97706"
+          "$value": "#A36A00"
         },
         "fg": {
           "$type": "color",
-          "$value": "#B45309"
+          "$value": "#8A5A00"
         },
         "bg": {
           "$type": "color",
-          "$value": "#FEF3C7"
+          "$value": "#FBF2DF"
         },
         "border": {
           "$type": "color",
-          "$value": "rgba(217, 119, 6, 0.20)"
+          "$value": "#F0DFB8"
         }
       },
       "danger": {
         "base": {
           "$type": "color",
-          "$value": "#DC2626"
+          "$value": "#C0362C"
         },
         "fg": {
           "$type": "color",
-          "$value": "#B91C1C"
+          "$value": "#A8291F"
         },
         "bg": {
           "$type": "color",
-          "$value": "#FEE2E2"
+          "$value": "#FBEBE9"
         },
         "border": {
           "$type": "color",
-          "$value": "rgba(220, 38, 38, 0.20)"
+          "$value": "#F3CFCB"
         }
       },
       "info": {
         "base": {
           "$type": "color",
-          "$value": "#2563EB"
+          "$value": "#2F5BB7"
         },
         "fg": {
           "$type": "color",
-          "$value": "#1D4ED8"
+          "$value": "#244C9E"
         },
         "bg": {
           "$type": "color",
-          "$value": "#DBEAFE"
+          "$value": "#EBF0FA"
         },
         "border": {
           "$type": "color",
-          "$value": "rgba(37, 99, 235, 0.20)"
+          "$value": "#D2DDF3"
         }
       },
       "neutral": {
         "base": {
           "$type": "color",
-          "$value": "#64748B"
+          "$value": "#6B6B66"
         },
         "fg": {
           "$type": "color",
-          "$value": "#475569"
+          "$value": "#3D3D3D"
         },
         "bg": {
           "$type": "color",
-          "$value": "#F1F5F9"
+          "$value": "#F1F1ED"
         },
         "border": {
           "$type": "color",
-          "$value": "rgba(15, 23, 42, 0.08)"
+          "$value": "#E2E2DC"
         }
       },
       "violet": {
         "base": {
           "$type": "color",
-          "$value": "#7C3AED"
+          "$value": "#6246C9"
         },
         "fg": {
           "$type": "color",
-          "$value": "#6D28D9"
+          "$value": "#5236B4"
         },
         "bg": {
           "$type": "color",
-          "$value": "#EDE9FE"
+          "$value": "#F0ECFB"
         },
         "border": {
           "$type": "color",
-          "$value": "rgba(124, 58, 237, 0.20)"
+          "$value": "#DCD3F5"
         }
       },
       "teal": {
@@ -248,60 +257,60 @@
     "chart": {
       "grid": {
         "$type": "color",
-        "$value": "rgba(15, 23, 42, 0.06)"
+        "$value": "#EFEFEA"
       },
       "axis": {
         "$type": "color",
-        "$value": "#94A3B8"
+        "$value": "#8C8C85"
       },
       "categorical": {
         "1": {
           "$type": "color",
-          "$value": "#2563EB"
+          "$value": "#111111"
         },
         "2": {
           "$type": "color",
-          "$value": "#7C3AED"
+          "$value": "#BDBDB5"
         },
         "3": {
           "$type": "color",
-          "$value": "#0EA5E9"
+          "$value": "#6B6B66"
         },
         "4": {
           "$type": "color",
-          "$value": "#F59E0B"
+          "$value": "#8C8C85"
         },
         "5": {
           "$type": "color",
-          "$value": "#16A34A"
+          "$value": "#3D3D3D"
         },
         "6": {
           "$type": "color",
-          "$value": "#EC4899"
+          "$value": "#D5D5CF"
         },
         "7": {
           "$type": "color",
-          "$value": "#14B8A6"
+          "$value": "#A36A00"
         },
         "8": {
           "$type": "color",
-          "$value": "#F97316"
+          "$value": "#1E7A45"
         },
         "9": {
           "$type": "color",
-          "$value": "#6366F1"
+          "$value": "#2F5BB7"
         },
         "10": {
           "$type": "color",
-          "$value": "#84CC16"
+          "$value": "#C0362C"
         },
         "11": {
           "$type": "color",
-          "$value": "#06B6D4"
+          "$value": "#6246C9"
         },
         "12": {
           "$type": "color",
-          "$value": "#94A3B8"
+          "$value": "#9A9A93"
         }
       },
       "sequential": {
@@ -342,64 +351,7 @@
       },
       "cursor": {
         "$type": "color",
-        "$value": "rgba(37, 99, 235, 0.35)"
-      }
-    },
-    "glass": {
-      "1-bg": {
-        "$type": "color",
-        "$value": "rgba(255, 255, 255, 0.62)",
-        "$description": "Sidebar, topbar, page panels"
-      },
-      "1-border": {
-        "$type": "color",
-        "$value": "rgba(255, 255, 255, 0.65)"
-      },
-      "2-bg": {
-        "$type": "color",
-        "$value": "rgba(255, 255, 255, 0.45)",
-        "$description": "Nested: tables, cards inside panels"
-      },
-      "2-border": {
-        "$type": "color",
-        "$value": "rgba(255, 255, 255, 0.55)"
-      },
-      "3-bg": {
-        "$type": "color",
-        "$value": "rgba(255, 255, 255, 0.82)",
-        "$description": "Floating: menus, dialogs, toasts, palette"
-      },
-      "3-border": {
-        "$type": "color",
-        "$value": "rgba(255, 255, 255, 0.70)"
-      },
-      "edge": {
-        "$type": "color",
-        "$value": "rgba(15, 23, 42, 0.06)",
-        "$description": "A hairline dark edge so glass reads against light areas"
-      },
-      "highlight": {
-        "$type": "color",
-        "$value": "rgba(255, 255, 255, 0.85)",
-        "$description": "Inner top highlight"
-      }
-    },
-    "canvas": {
-      "blue": {
-        "$type": "color",
-        "$value": "#7FA9FF"
-      },
-      "lilac": {
-        "$type": "color",
-        "$value": "#C0A6FF"
-      },
-      "warm": {
-        "$type": "color",
-        "$value": "#FFCEA1"
-      },
-      "mint": {
-        "$type": "color",
-        "$value": "#93DCC4"
+        "$value": "rgba(17, 17, 17, 0.25)"
       }
     }
   }

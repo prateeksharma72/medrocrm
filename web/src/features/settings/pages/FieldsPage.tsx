@@ -62,7 +62,7 @@ export function FieldsPage() {
   const active = (fields.data ?? []).filter((field) => field.active);
 
   return (
-    <div className="flex flex-col gap-6 p-6">
+    <div className="flex flex-col gap-4 px-6 pb-6 pt-4">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('settings.fields.title')}</h1>
         <p className="mt-1 text-sm text-fg-muted">{t('settings.fields.help')}</p>

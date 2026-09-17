@@ -231,7 +231,7 @@ export function NotesTab({ relatedType, relatedId }: { relatedType: RelatedType;
           {[...data]
             .sort((a, b) => Number(b.pinned) - Number(a.pinned))
             .map((note) => (
-              <li key={note.id} className="glass-2 p-3">
+              <li key={note.id} className="card p-3">
                 <p className="mb-1.5 flex items-center gap-2 text-xs text-fg-muted">
                   {note.pinned ? (
                     <Badge tone="warning" icon={<Pin className="size-3" aria-hidden />}>

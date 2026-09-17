@@ -67,7 +67,7 @@ export function ForecastPage() {
 
 
   return (
-    <div className="flex flex-col gap-6 p-6">
+    <div className="flex flex-col gap-4 px-6 pb-6 pt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('forecast.title')}</h1>
         <div className="flex items-center gap-2">
@@ -96,7 +96,7 @@ export function ForecastPage() {
             onClick={() => setSearch({ groupBy: groupByOwner ? undefined : 'owner' })}
             className={cn(
               'h-control rounded-full px-4 text-sm font-medium transition-colors duration-fast',
-              groupByOwner ? 'bg-selected text-fg-link shadow-sm' : 'glass-2 text-fg-secondary hover:text-fg',
+              groupByOwner ? 'bg-selected text-fg-link shadow-sm' : 'card text-fg-secondary hover:text-fg',
             )}
           >
             {t('forecast.byOwner')}

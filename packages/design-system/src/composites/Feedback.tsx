@@ -50,7 +50,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               onOpenChange={(open) => {
                 if (!open) setToasts((current) => current.filter((t) => t.id !== toast.id));
               }}
-              className="glass-3 flex w-full animate-scale-in items-start gap-3 p-3"
+              className="floating flex w-full animate-scale-in items-start gap-3 p-3"
             >
               <Icon icon={tone.icon} size="md" className={tone.className} />
               <div className="min-w-0 flex-1">
@@ -101,11 +101,13 @@ export function Menu({
   items,
   label,
   align = 'end',
+  side = 'bottom',
 }: {
   trigger: ReactNode;
   items: readonly MenuItem[];
   label?: ReactNode;
-  align?: 'start' | 'end';
+  align?: 'start' | 'center' | 'end';
+  side?: 'top' | 'right' | 'bottom' | 'left';
 }) {
   return (
     <RadixMenu.Root>
@@ -113,8 +115,9 @@ export function Menu({
       <RadixMenu.Portal>
         <RadixMenu.Content
           align={align}
-          sideOffset={4}
-          className="glass-3 z-popover min-w-48 animate-scale-in p-1"
+          side={side}
+          sideOffset={side === 'right' ? 16 : 4}
+          className="floating z-popover min-w-48 animate-scale-in p-1"
         >
           {label ? <RadixMenu.Label className="px-2 py-1.5 text-xs font-medium text-fg-muted">{label}</RadixMenu.Label> : null}
           {items.map((item) => (

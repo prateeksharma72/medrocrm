@@ -229,7 +229,7 @@ export function LeadsListPage() {
   const hasAnyFilter = filter !== '';
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 p-6">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 px-6 pb-6 pt-4">
       <PageHeader
         title={t('leads.title')}
         description={t('leads.subtitle')}

@@ -6,7 +6,7 @@
 @import '@fontsource-variable/inter/index.css';
 @import '@fontsource/jetbrains-mono/400.css';
 @import './tokens.css';
-@import './glass.css';
+@import './surfaces.css';
 
 @tailwind base;
 @tailwind components;

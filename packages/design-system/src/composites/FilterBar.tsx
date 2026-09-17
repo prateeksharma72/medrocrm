@@ -126,7 +126,7 @@ export function FilterBar({ fields, value, onChange, search, quick, trailing, cl
   };
 
   return (
-    <div className={cn('glass-1 flex flex-wrap items-center gap-2 p-2', className)} role="group" aria-label="Filters">
+    <div className={cn('panel flex flex-wrap items-center gap-2 p-2', className)} role="group" aria-label="Filters">
       {search ? (
         <div className="relative min-w-0 flex-1 basis-56">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
@@ -214,7 +214,7 @@ function FilterChip({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <div className="glass-flat inline-flex h-8 items-center overflow-hidden rounded-full text-sm">
+      <div className="surface-flat inline-flex h-8 items-center overflow-hidden rounded-full text-sm">
         <PopoverTrigger asChild>
           <button type="button" className="flex h-full items-center gap-1 px-2 hover:bg-hover">
             <span className="text-fg-muted">{label}</span>
@@ -231,7 +231,7 @@ function FilterChip({
           <Icon icon={X} className="size-3" />
         </button>
       </div>
-      <PopoverContent className="w-72 p-3">
+      <PopoverContent className="w-72 p-4">
         <div className="flex flex-col gap-2">
           <Select
             aria-label="Operator"

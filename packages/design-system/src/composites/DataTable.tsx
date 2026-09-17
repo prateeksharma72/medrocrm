@@ -235,7 +235,7 @@ export function DataTable<T>({
   const totalWidth = table.getTotalSize();
 
   return (
-    <div className={cn('glass-2 relative flex min-h-0 flex-1 flex-col overflow-hidden', className)}>
+    <div className={cn('card relative flex min-h-0 flex-1 flex-col overflow-hidden', className)}>
       <div
         ref={scrollRef}
         role="grid"
@@ -248,7 +248,7 @@ export function DataTable<T>({
       >
         <div style={{ width: totalWidth, minWidth: '100%' }}>
           {/* Header */}
-          <div role="rowgroup" className="glass-sticky sticky top-0 z-sticky border-b border-line">
+          <div role="rowgroup" className="sticky-surface sticky top-0 z-sticky border-b border-line">
             {headerGroups.map((group) => (
               <div role="row" key={group.id} className="flex">
                 {group.headers.map((header) => (
@@ -343,7 +343,7 @@ export function DataTable<T>({
         <div
           role="region"
           aria-label="Bulk actions"
-          className="glass-3 absolute inset-x-0 bottom-4 z-sticky mx-auto flex w-fit animate-scale-in items-center gap-2 px-2 py-1.5"
+          className="floating absolute inset-x-0 bottom-4 z-sticky mx-auto flex w-fit animate-scale-in items-center gap-2 px-2 py-1.5"
         >
           <span className="tabular px-2 text-sm font-medium" aria-live="polite">
             {selectedIds.length} selected

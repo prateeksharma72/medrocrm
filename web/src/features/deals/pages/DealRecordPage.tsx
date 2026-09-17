@@ -114,7 +114,7 @@ export function DealRecordPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-col gap-3 glass-1 mx-4 mt-4 px-5 py-4">
+      <header className="flex flex-col gap-3 panel mx-4 mt-4 px-5 py-4">
         <Breadcrumb items={[{ label: t('deals.title'), onClick: () => void navigate({ to: '/deals', search: {} }) }, { label: deal.name }]} />
 
         <div className="flex flex-wrap items-start justify-between gap-4">

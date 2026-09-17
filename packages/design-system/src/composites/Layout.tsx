@@ -70,7 +70,7 @@ export function FormField({ label, children, help, error, required, className, i
 // --- Card ------------------------------------------------------------------
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('glass-2', className)} {...props} />;
+  return <div className={cn('card', className)} {...props} />;
 }
 
 export function CardHeader({
@@ -146,16 +146,16 @@ const DIALOG_SIZE = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-3xl' } as const
 export function DialogContent({ title, description, children, footer, size = 'md', className }: DialogContentProps) {
   return (
     <RadixDialog.Portal>
-      <RadixDialog.Overlay className="glass-scrim fixed inset-0 z-modal animate-fade-in" />
+      <RadixDialog.Overlay className="scrim fixed inset-0 z-modal animate-fade-in" />
       <RadixDialog.Content
         className={cn(
-          'glass-3 fixed left-1/2 top-[12vh] z-modal flex max-h-[76vh] w-[calc(100vw-2rem)] -translate-x-1/2 animate-scale-in flex-col outline-none',
+          'floating fixed left-1/2 top-[12vh] z-modal flex overflow-hidden rounded-2xl max-h-[76vh] w-[calc(100vw-2rem)] -translate-x-1/2 animate-scale-in flex-col outline-none',
           DIALOG_SIZE[size],
           className,
         )}
         {...(description ? {} : { 'aria-describedby': undefined })}
       >
-        <div className="flex items-start justify-between gap-4 px-5 pb-3 pt-5">
+        <div className="flex items-start justify-between gap-4 px-6 pb-4 pt-6">
           <div>
             <RadixDialog.Title className="text-lg font-semibold text-fg">{title}</RadixDialog.Title>
             {description ? <RadixDialog.Description className="mt-1 text-sm text-fg-muted">{description}</RadixDialog.Description> : null}
@@ -164,8 +164,8 @@ export function DialogContent({ title, description, children, footer, size = 'md
             <IconButton icon={X} label="Close" size="sm" tooltip={false} />
           </RadixDialog.Close>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{children}</div>
-        {footer ? <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div> : null}
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">{children}</div>
+        {footer ? <div className="flex justify-end gap-2 border-t border-line bg-subtle px-6 py-4">{footer}</div> : null}
       </RadixDialog.Content>
     </RadixDialog.Portal>
   );
@@ -206,10 +206,10 @@ export function Drawer({ open, onOpenChange, title, description, actions, childr
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange} modal={modal}>
       <RadixDialog.Portal>
-        {modal ? <RadixDialog.Overlay className="glass-scrim fixed inset-0 z-drawer animate-fade-in" /> : null}
+        {modal ? <RadixDialog.Overlay className="scrim fixed inset-0 z-drawer animate-fade-in" /> : null}
         <RadixDialog.Content
           className={cn(
-            'glass-3 fixed inset-y-0 right-0 z-drawer flex w-full animate-slide-in-right flex-col rounded-l-xl rounded-r-none outline-none',
+            'fixed inset-y-2 right-2 z-drawer flex w-[calc(100%-1rem)] animate-slide-in-right flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-lg outline-none',
             wide ? 'max-w-drawer-wide' : 'max-w-drawer',
           )}
           {...(description ? {} : { 'aria-describedby': undefined })}
@@ -217,20 +217,20 @@ export function Drawer({ open, onOpenChange, title, description, actions, childr
             if (!modal) event.preventDefault();
           }}
         >
-          <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line px-4">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-6 py-4">
             <div className="min-w-0">
-              <RadixDialog.Title className="truncate text-base font-semibold text-fg">{title}</RadixDialog.Title>
-              {description ? <RadixDialog.Description className="truncate text-xs text-fg-muted">{description}</RadixDialog.Description> : null}
+              <RadixDialog.Title className="truncate text-lg font-semibold tracking-tight text-fg">{title}</RadixDialog.Title>
+              {description ? <RadixDialog.Description className="mt-0.5 truncate text-sm text-fg-muted">{description}</RadixDialog.Description> : null}
             </div>
             <div className="flex items-center gap-1">
               {actions}
               <RadixDialog.Close asChild>
-                <IconButton icon={X} label="Close" size="sm" shortcut="Esc" />
+                <IconButton icon={X} label="Close" size="sm" tooltip={false} />
               </RadixDialog.Close>
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
-          {footer ? <div className="flex justify-end gap-2 border-t border-line px-4 py-3">{footer}</div> : null}
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
+          {footer ? <div className="flex justify-end gap-2 border-t border-line bg-subtle px-6 py-4">{footer}</div> : null}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
@@ -365,10 +365,10 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn('flex flex-wrap items-start justify-between gap-3', className)}>
+    <div className={cn('flex flex-wrap items-center justify-between gap-3', className)}>
       <div className="min-w-0">
-        <h1 className="truncate text-3xl font-semibold tracking-tight text-fg">{title}</h1>
-        {description ? <p className="mt-1 text-sm text-fg-muted">{description}</p> : null}
+        <h1 className="truncate text-2xl font-semibold tracking-tight text-fg">{title}</h1>
+        {description ? <p className="sr-only">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -394,7 +394,7 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   return (
-    <div role="group" aria-label={label} className={cn('glass-2 flex items-center gap-1 rounded-full p-1', className)}>
+    <div role="group" aria-label={label} className={cn('card flex items-center gap-1 rounded-full p-1', className)}>
       {options.map((option) => {
         const active = option.value === value;
         const Icon = option.icon;
@@ -405,8 +405,8 @@ export function Segmented<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              'flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-all duration-fast',
-              active ? 'bg-surface/85 text-fg shadow-sm' : 'text-fg-secondary hover:text-fg',
+              'flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-all duration-fast',
+              active ? 'bg-fg text-canvas shadow-sm' : 'text-fg-secondary hover:bg-hover hover:text-fg',
             )}
           >
             {Icon ? <Icon className="size-4" aria-hidden /> : null}
@@ -429,7 +429,7 @@ export function SegmentedControl({
   children: ReactNode;
 }) {
   return (
-    <div role="tablist" aria-label={label} className={cn('glass-1 flex items-center gap-1 overflow-x-auto p-1.5', className)}>
+    <div role="tablist" aria-label={label} className={cn('panel flex items-center gap-1 overflow-x-auto p-1.5', className)}>
       {children}
     </div>
   );

@@ -50,7 +50,7 @@ export function DashboardPage() {
   const firstName = me.user.fullName.split(' ')[0] ?? me.user.fullName;
 
   return (
-    <div className="flex flex-col gap-6 p-6">
+    <div className="flex flex-col gap-4 px-6 pb-6 pt-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight text-fg">{t(greeting, { name: firstName })}</h1>

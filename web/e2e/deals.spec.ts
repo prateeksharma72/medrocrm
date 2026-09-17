@@ -53,7 +53,9 @@ test('FR-04.3: the board shows a column per stage with counts and totals', async
   for (const stage of services.stages.slice(0, 3)) {
     await expect(board.getByRole('listitem').filter({ hasText: stage.name }).first()).toBeVisible();
   }
-  await expect(page.getByText(/deals ·/).first()).toBeVisible();
+  const stats = page.getByRole('region', { name: 'Pipeline summary' });
+  await expect(stats.getByText('Open deals')).toBeVisible();
+  await expect(stats.getByText('Pipeline value')).toBeVisible();
 });
 
 test('FR-04.1 / FR-04.3: moving a card to a stage it does not satisfy shows every missing item', async ({ page }) => {

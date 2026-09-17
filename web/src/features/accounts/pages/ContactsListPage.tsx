@@ -94,7 +94,7 @@ export function ContactsListPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-col gap-3 px-6 pb-2 pt-6">
+      <div className="flex flex-col gap-3 px-6 pb-2 pt-4">
         <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('contacts.title')}</h1>
         <FilterBar fields={filterFields} value={search.filter ?? ''} onChange={(dsl) => setSearch({ filter: dsl })} />
       </div>

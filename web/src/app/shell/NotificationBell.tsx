@@ -1,7 +1,7 @@
 import { Button, EmptyState, Popover, PopoverContent, PopoverTrigger, Skeleton, useToast } from '@medro/design-system';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link as RouterLink } from '@tanstack/react-router';
-import { Bell, BellOff } from 'lucide-react';
+import { BellDot, BellOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   groupByDay,
@@ -45,11 +45,11 @@ export function NotificationBell() {
         <button
           type="button"
           aria-label={t('notifications.open', { count: unread })}
-          className="glass-1 relative flex size-control items-center justify-center rounded-full text-fg-secondary transition-colors duration-fast hover:bg-surface/75 hover:text-fg"
+          className="relative flex size-10 items-center justify-center rounded-lg text-fg-secondary transition-colors duration-fast hover:bg-hover hover:text-fg"
         >
-          <Bell className="size-4" strokeWidth={1.75} aria-hidden />
+          <BellDot className="size-5" strokeWidth={1.5} aria-hidden />
           {unread > 0 ? (
-            <span className="tabular absolute -right-0.5 -top-0.5 flex min-w-[1.125rem] items-center justify-center rounded-full bg-danger px-1 py-0.5 text-[0.625rem] font-semibold leading-none text-action-on ring-2 ring-surface" aria-hidden>
+            <span className="tabular absolute right-1 top-1 flex min-w-[1.125rem] items-center justify-center rounded-full bg-danger px-1 py-0.5 text-[0.625rem] font-semibold leading-none text-action-on ring-2 ring-surface" aria-hidden>
               {unread > 99 ? '99+' : unread}
             </span>
           ) : null}
@@ -77,7 +77,7 @@ export function NotificationBell() {
           ) : (
             groupByDay(recent.data?.items ?? []).map(([group, items]) => (
               <section key={group} aria-label={group}>
-                <h3 className="glass-sticky sticky top-0 px-3 pb-1 pt-2 text-xs font-medium text-fg-secondary">
+                <h3 className="sticky-surface sticky top-0 px-3 pb-1 pt-2 text-xs font-medium text-fg-secondary">
                   {group === 'today' ? t('notifications.today') : group === 'yesterday' ? t('notifications.yesterday') : t.date(items[0]!.createdAt, { day: 'numeric', month: 'short' })}
                 </h3>
                 <ul>

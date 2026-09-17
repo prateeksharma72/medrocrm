@@ -137,7 +137,7 @@ export function ReportsPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-2 pt-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-2 pt-4">
         <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('reports.title')}</h1>
         <div className="w-40">
           <Select
@@ -150,7 +150,7 @@ export function ReportsPage() {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-6 lg:flex-row">
-        <nav aria-label={t('reports.catalogue')} className="glass-1 h-fit shrink-0 p-2 lg:w-64">
+        <nav aria-label={t('reports.catalogue')} className="panel h-fit shrink-0 p-2 lg:w-64">
           <ul className="flex flex-col gap-0.5">
             {(catalogue.data ?? []).map((entry) => (
               <li key={entry.key}>

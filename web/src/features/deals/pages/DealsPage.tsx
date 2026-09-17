@@ -1,4 +1,4 @@
-import { Combobox, DataTable, EmptyState, ErrorState, PageHeader, Segmented, Skeleton, cn, type ColumnDef, type SortingState } from '@medro/design-system';
+import { Combobox, DataTable, EmptyState, ErrorState, Segmented, Skeleton, cn, type ColumnDef, type SortingState } from '@medro/design-system';
 import { useInfiniteQuery, useQuery, useSuspenseQuery, type UseQueryResult } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { Clock, Columns3, Inbox, List } from 'lucide-react';
@@ -9,7 +9,6 @@ import { directoryQuery } from '../../leads/api';
 import { OwnerCell, useDirectory } from '../../leads/components/cells';
 import {
   boardQuery,
-  compactMoney,
   dealListQuery,
   money,
   pipelinesWithStagesQuery,
@@ -23,6 +22,8 @@ import {
 import { DealStatusPill, ForecastDot, StaleBadge } from '../components/cells';
 import { ExitCriteriaDialog } from '../components/ExitCriteriaDialog';
 import { KanbanBoard } from '../components/KanbanBoard';
+import { PipelineStats } from '../components/PipelineStats';
+import { ToolbarActions } from '../../../app/shell/Toolbar';
 import { useMoveStage } from '../mutations';
 
 const route = getRouteApi('/app/deals');
@@ -145,40 +146,34 @@ export function DealsPage() {
   );
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex flex-col gap-4 px-6 pb-3 pt-6">
-        <PageHeader
-          title={t('deals.title')}
-          description={t('deals.subtitle')}
-          actions={
-            <>
-              <div className="w-56">
-                <Combobox
-                  value={search.owner ?? null}
-                  onChange={(value) => setSearch({ owner: value ?? undefined })}
-                  options={(people.data ?? []).map((person) => ({ value: person.id, label: person.fullName }))}
-                  placeholder={t('deals.filter.allOwners')}
-                  searchPlaceholder={t('leads.owner.search')}
-                  aria-label={t('deals.filter.owner')}
-                  clearable
-                />
-              </div>
-              <Segmented
-                label={t('deals.view')}
-                value={view ?? 'board'}
-                onChange={(key) => setSearch({ view: key })}
-                options={[
-                  { value: 'board' as const, label: t('deals.view.board'), icon: Columns3 },
-                  { value: 'list' as const, label: t('deals.view.list'), icon: List },
-                  { value: 'stale' as const, label: t('deals.view.stale'), icon: Clock },
-                ]}
-              />
-            </>
-          }
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <ToolbarActions>
+        <div className="hidden w-48 md:block">
+          <Combobox
+            value={search.owner ?? null}
+            onChange={(value) => setSearch({ owner: value ?? undefined })}
+            options={(people.data ?? []).map((person) => ({ value: person.id, label: person.fullName }))}
+            placeholder={t('deals.filter.allOwners')}
+            searchPlaceholder={t('leads.owner.search')}
+            aria-label={t('deals.filter.owner')}
+            clearable
+          />
+        </div>
+        <Segmented
+          label={t('deals.view')}
+          value={view ?? 'board'}
+          onChange={(key) => setSearch({ view: key })}
+          options={[
+            { value: 'board' as const, label: t('deals.view.board'), icon: Columns3 },
+            { value: 'list' as const, label: t('deals.view.list'), icon: List },
+            { value: 'stale' as const, label: t('deals.view.stale'), icon: Clock },
+          ]}
         />
+      </ToolbarActions>
 
-        {/* Pipeline and totals read as one strip: what you are looking at, and what it adds up to. */}
-        <div className="glass-1 flex flex-wrap items-center justify-between gap-3 p-2">
+      <div className="flex flex-col gap-4 pb-4 pt-4">
+        <div className="flex flex-wrap items-end justify-between gap-3 px-6">
+          <h1 className="text-2xl font-semibold tracking-tight text-fg">{active?.name ?? t('deals.title')}</h1>
           <div role="tablist" aria-label={t('deals.pipelines')} className="flex items-center gap-1 overflow-x-auto">
             {pipelines
               .filter((pipeline) => pipeline.active)
@@ -190,20 +185,16 @@ export function DealsPage() {
                   aria-selected={pipeline.key === active?.key}
                   onClick={() => setSearch({ pipeline: pipeline.key })}
                   className={cn(
-                    'h-9 shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors duration-fast',
-                    pipeline.key === active?.key ? 'bg-selected text-fg-link' : 'text-fg-secondary hover:bg-hover hover:text-fg',
+                    'h-8 shrink-0 whitespace-nowrap rounded-lg border px-3 text-sm font-medium transition-colors duration-fast',
+                    pipeline.key === active?.key ? 'border-fg bg-fg text-canvas' : 'border-line text-fg-secondary hover:bg-hover hover:text-fg',
                   )}
                 >
                   {pipeline.name}
                 </button>
               ))}
           </div>
-          {board.data ? (
-            <span className="tabular shrink-0 pr-2 text-sm text-fg-secondary">
-              {t('deals.totals', { count: board.data.totals.count, total: compactMoney(board.data.totals.totalBase), weighted: compactMoney(board.data.totals.weightedBase) })}
-            </span>
-          ) : null}
         </div>
+        {view === 'board' ? <PipelineStats board={board.data} onList={() => setSearch({ view: 'list' })} /> : null}
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">

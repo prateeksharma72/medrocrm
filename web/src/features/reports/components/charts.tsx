@@ -19,11 +19,11 @@ export const gridProps = {
 export const axisProps = { tickLine: false, axisLine: false, tick: axisTick } as const;
 
 /** Bars: capped width, rounded top, generous gaps. */
-export const barProps = { maxBarSize: 48, radius: [6, 6, 0, 0] as [number, number, number, number] } as const;
-export const barChartProps = { barGap: 8, barCategoryGap: 32 } as const;
+export const barProps = { maxBarSize: 40, radius: [8, 8, 8, 8] as [number, number, number, number] } as const;
+export const barChartProps = { barGap: 6, barCategoryGap: '30%' } as const;
 
 /** A 1px vertical guide rather than a full-height grey rectangle. */
-export const chartCursor = { fill: 'transparent', stroke: tokens.color.chart.cursor, strokeWidth: 1 } as const;
+export const chartCursor = { fill: tokens.color.bg.subtle, stroke: 'none', radius: 12 } as const;
 
 /** Stacked segments are separated by a hairline in the surface colour. */
 export const stackedBarProps = { maxBarSize: 48, stroke: tokens.color.bg.surface, strokeWidth: 2 } as const;
@@ -37,7 +37,7 @@ export interface TooltipRow {
 /** The tooltip every chart uses: glass, a colour dot per series, tabular values. */
 export function ChartTooltipCard({ title, rows }: { title: ReactNode; rows: readonly TooltipRow[] }) {
   return (
-    <div className="glass-3 min-w-44 p-3">
+    <div className="floating min-w-44 p-3">
       <p className="mb-1.5 text-sm font-semibold text-fg">{title}</p>
       <ul className="flex flex-col gap-1">
         {rows.map((row) => (
@@ -83,7 +83,7 @@ export function ChartLegend({ items }: { items: ReadonlyArray<{ name: string; co
   return (
     <ul className="flex flex-wrap items-center justify-center gap-2 pt-2">
       {items.map((item) => (
-        <li key={item.name} className="glass-flat flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs text-fg-secondary">
+        <li key={item.name} className="surface-flat flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs text-fg-secondary">
           <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: item.color }} />
           {item.name}
         </li>
@@ -93,13 +93,14 @@ export function ChartLegend({ items }: { items: ReadonlyArray<{ name: string; co
 }
 
 /** One headline figure. A labelled region, so a screen reader hears the label before the number. */
-export function StatTile({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'danger' | undefined }) {
+export function StatTile({ label, value, hint, tone, visual }: { label: string; value: string; hint?: string; tone?: 'danger' | undefined; visual?: ReactNode }) {
   return (
     <section aria-label={label}>
-      <Card className="flex h-full flex-col gap-1 p-6 transition-transform duration-fast hover:-translate-y-0.5">
+      <Card className="flex h-full flex-col gap-1 p-5 transition-shadow duration-base hover:shadow-md">
         <p className="text-sm text-fg-secondary">{label}</p>
-        <p className={cn('tabular text-3xl font-semibold', tone === 'danger' ? 'text-danger-fg' : 'text-fg')}>{value}</p>
+        <p className={cn('tabular mt-1 text-3xl font-semibold tracking-tight', tone === 'danger' ? 'text-danger-fg' : 'text-fg')}>{value}</p>
         {hint ? <p className="text-sm text-fg-muted">{hint}</p> : null}
+        {visual ? <div className="mt-auto pt-5">{visual}</div> : null}
       </Card>
     </section>
   );

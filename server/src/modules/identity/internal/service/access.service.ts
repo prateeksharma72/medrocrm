@@ -150,20 +150,28 @@ export class AccessService {
         return undefined;
 
       case 'team': {
+        // An unassigned record belongs to nobody yet: it is the queue everyone
+        // at team scope is expected to work from (FR-02.11's "Unassigned" view),
+        // and assignment can legitimately leave a record owner-less — every
+        // candidate at their cap, or a rule that routes to a queue. Excluding
+        // it hid a lead from the rep who had just created it.
+        const unowned = isNull(columns.ownerId);
+
         // A rep with no team can still see their own records. Without this
         // branch the predicate would be `team_id = NULL`, which matches
         // nothing and would hide a user's own records from them.
         if (!principal.teamId) {
-          return eq(columns.ownerId, principal.userId);
+          return or(eq(columns.ownerId, principal.userId), unowned);
         }
         if (!columns.ownerTeamId) {
           // The object cannot express team ownership. Narrowing to `own` is the
           // safe direction: it shows too little rather than too much.
-          return eq(columns.ownerId, principal.userId);
+          return or(eq(columns.ownerId, principal.userId), unowned);
         }
         return or(
           eq(columns.ownerId, principal.userId),
           eq(columns.ownerTeamId, principal.teamId),
+          unowned,
         );
       }
 
@@ -183,12 +191,22 @@ export class AccessService {
   assertRecordVisible(
     principal: SecurityPrincipal,
     permissionKey: string,
-    record: { ownerId: string | null; ownerTeamId?: string | null },
+    record: { ownerId: string | null; ownerTeamId?: string | null; createdBy?: string | null },
   ): void {
     const scope = this.requirePermission(principal, permissionKey);
     if (scope === 'all') return;
 
     if (record.ownerId === principal.userId) return;
+
+    // You can always see what you created. Round-robin routinely hands a new
+    // lead to a colleague, and a rep who creates one and is then refused the
+    // record has been given a dead end by their own action.
+    if (record.createdBy && record.createdBy === principal.userId) return;
+
+    // Unassigned: nobody owns it yet, so nobody is being shielded from anyone.
+    // The list predicate above says the same thing, and the two must agree —
+    // a record visible in a list that 403s when opened is worse than either.
+    if (scope === 'team' && record.ownerId === null) return;
 
     if (
       scope === 'team' &&

@@ -52,7 +52,7 @@ export function LeadCards({
               type="button"
               onClick={() => onOpen(lead)}
               className={cn(
-                'glass-2 flex w-full flex-col gap-2 p-3 text-left',
+                'card flex w-full flex-col gap-2 p-3 text-left',
                 'transition-colors duration-fast hover:bg-hover',
               )}
             >

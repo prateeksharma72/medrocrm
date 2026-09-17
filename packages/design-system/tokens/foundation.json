@@ -3,7 +3,7 @@
     "family": {
       "sans": {
         "$type": "fontFamily",
-        "$value": "'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif"
+        "$value": "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter Variable', 'Inter', system-ui, sans-serif"
       },
       "mono": {
         "$type": "fontFamily",
@@ -158,19 +158,19 @@
     },
     "md": {
       "$type": "dimension",
-      "$value": "12px"
+      "$value": "10px"
     },
     "lg": {
       "$type": "dimension",
-      "$value": "16px"
+      "$value": "12px"
     },
     "xl": {
       "$type": "dimension",
-      "$value": "20px"
+      "$value": "14px"
     },
     "2xl": {
       "$type": "dimension",
-      "$value": "24px"
+      "$value": "16px"
     },
     "full": {
       "$type": "dimension",
@@ -180,15 +180,15 @@
   "shadow": {
     "sm": {
       "$type": "shadow",
-      "$value": "0 1px 2px rgba(15, 23, 42, 0.04)"
+      "$value": "0 1px 2px rgba(17, 17, 17, 0.04)"
     },
     "md": {
       "$type": "shadow",
-      "$value": "0 8px 32px rgba(31, 38, 135, 0.08)"
+      "$value": "0 4px 16px rgba(17, 17, 17, 0.06)"
     },
     "lg": {
       "$type": "shadow",
-      "$value": "0 16px 48px rgba(31, 38, 135, 0.14)"
+      "$value": "0 16px 40px rgba(17, 17, 17, 0.12)"
     }
   },
   "motion": {
@@ -277,11 +277,11 @@
     "comfortable": {
       "row": {
         "$type": "dimension",
-        "$value": "56px"
+        "$value": "52px"
       },
       "control": {
         "$type": "dimension",
-        "$value": "44px"
+        "$value": "40px"
       }
     },
     "compact": {
@@ -298,15 +298,15 @@
   "layout": {
     "rail": {
       "$type": "dimension",
-      "$value": "72px"
+      "$value": "64px"
     },
     "nav": {
       "$type": "dimension",
-      "$value": "240px"
+      "$value": "232px"
     },
     "topbar": {
       "$type": "dimension",
-      "$value": "64px"
+      "$value": "72px"
     },
     "drawer": {
       "$type": "dimension",
@@ -347,20 +347,6 @@
     "stroke": {
       "$type": "number",
       "$value": "1.75"
-    }
-  },
-  "blur": {
-    "sm": {
-      "$type": "dimension",
-      "$value": "16px"
-    },
-    "md": {
-      "$type": "dimension",
-      "$value": "24px"
-    },
-    "lg": {
-      "$type": "dimension",
-      "$value": "32px"
     }
   }
 }

@@ -87,7 +87,7 @@ export function QuotesPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-2 pt-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-2 pt-4">
         <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('quotes.title')}</h1>
         <div className="w-48">
           <Select
@@ -149,7 +149,7 @@ function ApprovalsQueue() {
       <ul className="flex flex-col px-4 pb-4" aria-label={t('quotes.approvals.title')}>
         {approvals.data!.map((approval) => (
           <li key={approval.approvalId} className="flex flex-wrap items-center gap-3 rounded-lg px-2 py-2 transition-colors duration-fast hover:bg-hover">
-            <span aria-hidden className="glass-flat flex size-9 shrink-0 items-center justify-center rounded-lg text-fg-secondary">
+            <span aria-hidden className="surface-flat flex size-9 shrink-0 items-center justify-center rounded-lg text-fg-secondary">
               <FileText className="size-4" />
             </span>
             <span className="tabular min-w-0 flex-1 truncate tabular text-sm text-fg">

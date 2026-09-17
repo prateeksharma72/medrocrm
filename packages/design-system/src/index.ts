@@ -50,7 +50,6 @@ export {
   type DrawerProps,
   type Step,
 } from './composites/Layout.js';
-export { CanvasBackdrop } from './composites/CanvasBackdrop.js';
 export { ToastProvider, useToast, Menu, type ToastOptions, type MenuItem } from './composites/Feedback.js';
 export {
   DatePicker,

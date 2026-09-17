@@ -1,4 +1,4 @@
-import { BarChart3, Building2, CheckSquare, Columns3, Contact, FileText, Home, Settings, TrendingUp, UserPlus, type LucideIcon } from 'lucide-react';
+import { BookUser, Building, ChartColumnBig, ChartSpline, Inbox, LayoutGrid, ListTodo, ReceiptText, Settings2, SquareKanban, UsersRound, type LucideIcon } from 'lucide-react';
 import type { MessageKey } from '../../shared/i18n/messages';
 
 /**
@@ -19,19 +19,20 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
-  { key: 'home', label: 'nav.home', icon: Home, to: '/', anyOf: [] },
-  { key: 'leads', label: 'nav.leads', icon: UserPlus, to: '/leads', anyOf: ['lead.read'] },
-  { key: 'deals', label: 'nav.deals', icon: Columns3, to: '/deals', anyOf: ['deal.read'] },
-  { key: 'accounts', label: 'nav.accounts', icon: Building2, to: '/accounts', anyOf: ['account.read'] },
-  { key: 'contacts', label: 'nav.contacts', icon: Contact, to: '/contacts', anyOf: ['contact.read'] },
-  { key: 'tasks', label: 'nav.tasks', icon: CheckSquare, to: '/tasks', anyOf: ['task.read'] },
-  { key: 'quotes', label: 'nav.quotes', icon: FileText, to: '/quotes', anyOf: ['quote.read'] },
-  { key: 'reports', label: 'nav.reports', icon: BarChart3, to: '/reports', anyOf: ['report.read'] },
-  { key: 'forecast', label: 'nav.forecast', icon: TrendingUp, to: '/forecast', anyOf: ['report.read'] },
+  { key: 'home', label: 'nav.home', icon: LayoutGrid, to: '/', anyOf: [] },
+  { key: 'leads', label: 'nav.leads', icon: UsersRound, to: '/leads', anyOf: ['lead.read'] },
+  { key: 'deals', label: 'nav.deals', icon: SquareKanban, to: '/deals', anyOf: ['deal.read'] },
+  { key: 'accounts', label: 'nav.accounts', icon: Building, to: '/accounts', anyOf: ['account.read'] },
+  { key: 'contacts', label: 'nav.contacts', icon: BookUser, to: '/contacts', anyOf: ['contact.read'] },
+  { key: 'tasks', label: 'nav.tasks', icon: ListTodo, to: '/tasks', anyOf: ['task.read'] },
+  { key: 'activity', label: 'nav.activity', icon: Inbox, to: '/notifications', anyOf: [] },
+  { key: 'quotes', label: 'nav.quotes', icon: ReceiptText, to: '/quotes', anyOf: ['quote.read'] },
+  { key: 'reports', label: 'nav.reports', icon: ChartColumnBig, to: '/reports', anyOf: ['report.read'] },
+  { key: 'forecast', label: 'nav.forecast', icon: ChartSpline, to: '/forecast', anyOf: ['report.read'] },
 ];
 
 export const NAV_FOOTER: readonly NavItem[] = [
-  { key: 'settings', label: 'nav.settings', icon: Settings, to: '/settings/sessions', anyOf: [] },
+  { key: 'settings', label: 'nav.settings', icon: Settings2, to: '/settings/sessions', anyOf: [] },
 ];
 
 export function visibleNav(items: readonly NavItem[], capabilities: Readonly<Record<string, unknown>>): NavItem[] {

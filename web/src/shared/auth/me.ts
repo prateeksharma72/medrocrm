@@ -40,3 +40,30 @@ export function useCan() {
 export function scopeOf(me: Me, capability: string): Scope | null {
   return me.capabilities[capability] ?? null;
 }
+
+/** A record the capability map can be checked against. */
+export interface OwnedRecord {
+  readonly ownerId: string | null;
+  readonly ownerTeamId?: string | null;
+}
+
+/**
+ * Whether this user may act on THIS record, not merely on records of its kind.
+ *
+ * The same three scopes the server enforces (TAD 2.5): `all` is unrestricted,
+ * `team` covers the user's own records and their team's, `own` is theirs alone.
+ * Hiding a control is not access control — the server still refuses — but
+ * offering an editable form that can only ever fail is its own bug, and that is
+ * what this prevents.
+ */
+export function useCanOnRecord() {
+  const me = useMe();
+  return (capability: string, record: OwnedRecord): boolean => {
+    const scope = me.capabilities[capability];
+    if (!scope) return false;
+    if (scope === 'all') return true;
+    if (record.ownerId === me.user.id) return true;
+    if (scope === 'team' && me.user.teamId && record.ownerTeamId && record.ownerTeamId === me.user.teamId) return true;
+    return false;
+  };
+}

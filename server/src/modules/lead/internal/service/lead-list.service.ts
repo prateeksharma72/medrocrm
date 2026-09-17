@@ -367,6 +367,7 @@ export class LeadListService {
     this.access.assertRecordVisible(principal, 'lead.read', {
       ownerId: row.ownerId,
       ownerTeamId: row.ownerTeamId,
+      createdBy: row.createdBy,
     });
 
     return row as unknown as Record<string, unknown>;

@@ -1,10 +1,10 @@
 import { Avatar, Badge, Card, CardHeader } from '@medro/design-system';
 import { Link as RouterLink } from '@tanstack/react-router';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import { useT } from '../../../shared/i18n/useT';
 import { compactMoney, money } from '../../deals/api';
 import type { FounderDashboard } from '../api';
-import { ChartLegend, EmptyNote, StatTile, axisProps, barChartProps, barProps, chartCursor, glassTooltip, gridProps, palette } from './charts';
+import { ChartLegend, EmptyNote, StatTile, palette } from './charts';
+import { CompareRows, SplitBar, TickMeter } from './Visuals';
 
 /** FR-09.1 Founder: forecast against quota, pipeline by line, win rate, top deals and SLA breaches. */
 export function FounderDashboardView({ data }: { data: FounderDashboard }) {
@@ -21,56 +21,49 @@ export function FounderDashboardView({ data }: { data: FounderDashboard }) {
         <StatTile
           label={t('dashboard.founder.forecast')}
           value={compactMoney(forecast.forecast)}
+          visual={<TickMeter percent={forecast.forecastPct ?? 0} />}
           hint={forecast.forecastPct === null ? t('dashboard.founder.noQuota') : t('dashboard.founder.forecastHint', { pct: forecast.forecastPct, quota: compactMoney(forecast.quota) })}
         />
         <StatTile
           label={t('dashboard.founder.won')}
           value={compactMoney(data.winRate.wonAmountBase)}
+          visual={<SplitBar parts={[{ label: t('dashboard.founder.wonShort'), value: data.winRate.won, tone: 'fg' }, { label: t('dashboard.founder.lostShort'), value: data.winRate.lost, tone: 'muted' }]} />}
           hint={t('dashboard.founder.wonHint', { won: data.winRate.won, lost: data.winRate.lost })}
         />
-        <StatTile label={t('dashboard.founder.winRate')} value={pct(data.winRate.winRatePct)} hint={t('dashboard.founder.winRateHint')} />
+        <StatTile label={t('dashboard.founder.winRate')} value={pct(data.winRate.winRatePct)} visual={<TickMeter percent={data.winRate.winRatePct ?? 0} />} hint={t('dashboard.founder.winRateHint')} />
         <StatTile
           label={t('dashboard.founder.sla')}
           value={pct(data.slaBreaches.compliancePct)}
+          visual={<TickMeter percent={data.slaBreaches.compliancePct ?? 0} tone={data.slaBreaches.breached > 0 ? 'danger' : undefined} />}
           hint={t('dashboard.founder.slaHint', { breached: data.slaBreaches.breached, pending: data.slaBreaches.pending })}
           tone={data.slaBreaches.breached > 0 ? 'danger' : undefined}
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Card>
+      <div className="grid grid-cols-1 gap-4 xl:h-80 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Card className="flex min-h-0 flex-col overflow-y-auto">
           <CardHeader title={t('dashboard.founder.byLine')} description={t('dashboard.founder.byLineHelp')} />
           {chart.length === 0 ? (
             <EmptyNote>{t('dashboard.founder.noDeals')}</EmptyNote>
           ) : (
-            <div className="h-72 px-2 pb-4">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chart} margin={{ top: 8, right: 8, bottom: 8, left: 8 }} {...barChartProps}>
-                  <CartesianGrid {...gridProps} />
-                  <XAxis dataKey="line" {...axisProps} />
-                  <YAxis {...axisProps} width={64} tickFormatter={(value: number) => compactMoney(value)} />
-                  <ChartTooltip cursor={chartCursor} content={glassTooltip((value) => money(value))} />
-                  
-                  <Bar dataKey="total" name={t('dashboard.series.total')} fill={palette['1']} {...barProps} />
-                  <Bar dataKey="weighted" name={t('dashboard.series.weighted')} fill={palette['2']} {...barProps} />
-                </BarChart>
-              </ResponsiveContainer>
+            <div className="flex flex-col gap-5 px-5 pb-5 pt-1">
+              <CompareRows rows={chart.map((row) => ({ label: row.line, total: row.total, inner: row.weighted }))} format={compactMoney} />
               <ChartLegend
                 items={[
-                  { name: t('dashboard.series.total'), color: palette['1'] },
-                  { name: t('dashboard.series.weighted'), color: palette['2'] },
+                  { name: t('dashboard.series.total'), color: palette['2'] },
+                  { name: t('dashboard.series.weighted'), color: palette['1'] },
                 ]}
               />
             </div>
           )}
         </Card>
 
-        <Card>
+        <Card className="flex min-h-0 flex-col">
           <CardHeader title={t('dashboard.founder.breaches')} />
           {data.slaBreaches.recent.length === 0 ? (
             <EmptyNote>{t('dashboard.founder.noBreaches')}</EmptyNote>
           ) : (
-            <ul className="flex flex-col px-4 pb-4" aria-label={t('dashboard.founder.breaches')}>
+            <ul className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4" aria-label={t('dashboard.founder.breaches')}>
               {data.slaBreaches.recent.map((lead) => (
                 <li key={lead.id} className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors duration-fast hover:bg-hover">
                   <Avatar name={lead.name} size="sm" />

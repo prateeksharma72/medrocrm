@@ -289,6 +289,24 @@ describe.runIf(inject('containersAvailable'))('identity: RBAC', () => {
     ).not.toThrow();
   });
 
+  it('FR-02.11: a rep can open an unassigned lead — that queue is what they claim from', async () => {
+    // Assignment can legitimately leave a lead owner-less: every candidate at
+    // their cap, or a rule that routes to a queue. Hiding it made the rep who
+    // had just created the lead unable to open it.
+    const principal = await principalOf(repA);
+    expect(() =>
+      h.access.assertRecordVisible(principal, 'lead.read', { ownerId: null, ownerTeamId: null }),
+    ).not.toThrow();
+  });
+
+  it('FR-01.4: an unassigned lead is still not WRITABLE at own scope', async () => {
+    // Visible is not editable: claiming it is an assignment, not an edit.
+    const principal = await principalOf(repA);
+    expect(() =>
+      h.access.assertRecordVisible(principal, 'lead.write', { ownerId: null, ownerTeamId: null }),
+    ).toThrow(ForbiddenError);
+  });
+
   it("FR-01.4: IDOR — Rep A cannot WRITE a teammate's lead, because write is own-scoped", async () => {
     // The read/write scope split is the point: covering for a colleague is
     // reading, not editing.

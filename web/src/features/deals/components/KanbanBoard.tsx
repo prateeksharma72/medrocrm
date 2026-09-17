@@ -78,7 +78,7 @@ export function KanbanBoard({
         },
       }}
     >
-      <div className="edge-fade-x relative flex h-full gap-4 overflow-x-auto px-6 pb-6 pt-1" role="list" aria-label={t('deals.board')}>
+      <div className="relative flex min-h-0 flex-1 gap-4 overflow-x-auto px-6 pb-6 pt-1" role="list" aria-label={t('deals.board')}>
         {(board?.columns ?? []).map((column) => (
           <Column key={column.stageId} column={column} stages={stages} onMove={onMove} />
         ))}
@@ -96,19 +96,19 @@ function Column({ column, stages, onMove }: { column: BoardColumn; stages: reado
     <section
       role="listitem"
       aria-label={t('deals.column.aria', { stage: column.name, count: column.count })}
-      className="glass-2 isolate flex w-72 shrink-0 flex-col overflow-hidden"
+      className="card isolate flex w-72 shrink-0 flex-col overflow-hidden"
     >
-      <header className="glass-sticky sticky top-0 z-sticky rounded-t-lg border-b border-line px-4 py-3">
+      <header className="sticky-surface sticky top-0 z-sticky rounded-t-lg border-b border-line px-4 py-3">
         <div className="flex items-baseline justify-between gap-2">
           <h3 className="truncate text-sm font-semibold text-fg">{column.name}</h3>
-          <span className="glass-flat tabular rounded-full px-2 py-0.5 text-xs font-medium text-fg-secondary">{column.count}</span>
+          <span className="surface-flat tabular rounded-full px-2 py-0.5 text-xs font-medium text-fg-secondary">{column.count}</span>
         </div>
         <p className="tabular mt-0.5 flex items-baseline justify-between gap-2 text-xs text-fg-muted">
           <span>{compactMoney(column.totalBase)}</span>
           <span title={t('deals.column.weighted')}>{t('deals.column.weightedShort', { amount: compactMoney(column.weightedBase) })}</span>
         </p>
       </header>
-      <div ref={setNodeRef} className={cn('flex min-h-24 flex-1 flex-col gap-2 p-3 transition-colors duration-fast', isOver && 'bg-selected')}>
+      <div ref={setNodeRef} className={cn('flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto p-3 transition-colors duration-fast', isOver && 'bg-selected')}>
         {column.cards.map((card) => (
           <Card key={card.id} card={card} stages={stages} onMove={onMove} />
         ))}
@@ -141,7 +141,7 @@ function Card({ card, stages, onMove, overlay }: { card: BoardCard; stages: read
     <article
       ref={setNodeRef}
       className={cn(
-        'group rounded-lg border border-glass-highlight bg-surface/70 p-3 backdrop-blur-sm',
+        'group rounded-lg border border-line bg-surface p-3',
         'transition-[transform,box-shadow] duration-fast hover:-translate-y-0.5 hover:shadow-md',
         isDragging && 'opacity-40',
         overlay && 'scale-[1.02] shadow-lg',

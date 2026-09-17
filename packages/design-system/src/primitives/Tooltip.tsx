@@ -52,7 +52,7 @@ export function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          'glass-3 z-popover min-w-48 animate-scale-in p-2 text-fg outline-none',
+          'floating z-popover min-w-48 animate-scale-in p-2 text-fg outline-none',
           className,
         )}
         {...props}

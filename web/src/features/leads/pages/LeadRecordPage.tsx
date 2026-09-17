@@ -20,7 +20,7 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { ArrowRightLeft, Info, Mail, MoreHorizontal, Phone, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { useCan } from '../../../shared/auth/me';
+import { useCan, useCanOnRecord } from '../../../shared/auth/me';
 import { fieldDefinitionsQuery } from '../../../shared/fields/definitions';
 import type { MessageKey } from '../../../shared/i18n/messages';
 import { useT } from '../../../shared/i18n/useT';
@@ -53,6 +53,7 @@ type EditableField = 'firstName' | 'lastName' | 'company' | 'website' | 'linkedi
 export function LeadRecordPage() {
   const t = useT();
   const can = useCan();
+  const canOnRecord = useCanOnRecord();
   const { leadId } = route.useParams();
   const search = route.useSearch();
   const navigate = route.useNavigate();
@@ -63,12 +64,13 @@ export function LeadRecordPage() {
   const [deleting, setDeleting] = useState(false);
 
   const tab = search.tab ?? 'overview';
-  const editable = can('lead.write') && lead.status !== 'converted';
+  const canWrite = canOnRecord('lead.write', lead);
+  const editable = canWrite && lead.status !== 'converted';
   const save = (field: EditableField) => (next: string | null) => update.mutateAsync({ id: lead.id, patch: { [field]: next } });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-col gap-3 glass-1 mx-4 mt-4 px-5 py-4">
+      <header className="flex flex-col gap-3 panel mx-4 mt-4 px-5 py-4">
         <Breadcrumb items={[{ label: t('leads.title'), onClick: () => void navigate({ to: '/leads', search: {} }) }, { label: leadName(lead) }]} />
 
         {lead.redirectedFrom ? (
@@ -91,7 +93,7 @@ export function LeadRecordPage() {
 
           <div className="flex items-center gap-2">
             <ApplyPlaybookButton relatedType="lead" relatedId={lead.id} />
-            {can('lead.write') && lead.status !== 'converted' ? (
+            {editable ? (
               <Button
                 variant={lead.status === 'qualified' ? 'primary' : 'secondary'}
                 leadingIcon={ArrowRightLeft}

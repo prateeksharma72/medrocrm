@@ -5,7 +5,12 @@
 export const en = {
   'app.name': 'Medro CRM',
 
-  'nav.home': 'Home',
+  'nav.home': 'Dashboard',
+  'nav.activity': 'Activity',
+  'nav.pipelines': 'Pipelines',
+  'nav.members': 'Members',
+  'nav.inviteMember': 'Invite a member',
+  'nav.signOut': 'Sign out',
   'nav.leads': 'Leads',
   'nav.contacts': 'Contacts',
   'nav.accounts': 'Accounts',
@@ -21,7 +26,7 @@ export const en = {
   'nav.tabs': 'Sections',
   'nav.more': 'More',
 
-  'topbar.search': 'Search…',
+  'topbar.search': 'Search Medro CRM…',
   'topbar.searchShortcut': 'Search and commands',
 
   'palette.placeholder': 'Search records or type a command…',
@@ -331,6 +336,11 @@ export const en = {
   'deals.view.stale': 'Stale',
   'deals.filter.owner': 'Owner',
   'deals.filter.allOwners': 'All owners',
+  'deals.stats': 'Pipeline summary',
+  'deals.stats.perStage': 'Deals per stage',
+  'deals.stats.weighted': 'Weighted pipeline',
+  'deals.stats.open': 'Open deals',
+  'deals.stats.value': 'Pipeline value',
   'deals.totals': '{count} deals · {total} · {weighted} weighted',
   'deals.col.name': 'Deal',
   'deals.col.stage': 'Stage',
@@ -708,6 +718,8 @@ export const en = {
   'dashboard.range.365d': 'Last 12 months',
   'dashboard.asOf': 'Figures as of {time}',
   'dashboard.none': '—',
+  'dashboard.founder.wonShort': 'won',
+  'dashboard.founder.lostShort': 'lost',
   'dashboard.series.total': 'Total',
   'dashboard.series.weighted': 'Weighted',
   'dashboard.series.deals': 'Deals',

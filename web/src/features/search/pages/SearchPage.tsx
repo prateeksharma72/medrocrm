@@ -33,7 +33,7 @@ export function SearchPage() {
   const groups = SEARCH_TYPES.map((type) => [type, results.data?.[type] ?? []] as const).filter(([, hits]) => hits.length > 0);
 
   return (
-    <div className="flex flex-col gap-4 p-6">
+    <div className="flex flex-col gap-4 px-6 pb-6 pt-4">
       <h1 className="text-3xl font-semibold tracking-tight text-fg">{t('search.title')}</h1>
 
       <div className="flex max-w-3xl flex-col gap-3">

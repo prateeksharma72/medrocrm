@@ -2,13 +2,13 @@ import { Button, DatePicker, Dialog, DialogContent, FormField, Menu, Select, Sta
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
-import { useCan } from '../../../shared/auth/me';
+import { useCanOnRecord } from '../../../shared/auth/me';
 import { useT } from '../../../shared/i18n/useT';
 import { LEAD_TRANSITIONS, picklistQuery, type LeadRecord, type LeadStatus } from '../api';
 import { useChangeLeadStatus } from '../mutations';
 import { STATUS_LABEL } from './cells';
 
-type StatusLead = Pick<LeadRecord, 'id' | 'status' | 'budget' | 'authority' | 'need' | 'timeline'>;
+type StatusLead = Pick<LeadRecord, 'id' | 'status' | 'budget' | 'authority' | 'need' | 'timeline' | 'ownerId' | 'ownerTeamId'>;
 
 export function isBantComplete(lead: Pick<LeadRecord, 'budget' | 'authority' | 'need' | 'timeline'>): boolean {
   return [lead.budget, lead.authority, lead.need, lead.timeline].every((value) => (value ?? '').trim() !== '');
@@ -22,7 +22,7 @@ export function isBantComplete(lead: Pick<LeadRecord, 'budget' | 'authority' | '
  */
 export function StatusControl({ lead, onConvert }: { lead: StatusLead; onConvert: () => void }) {
   const t = useT();
-  const can = useCan();
+  const canOnRecord = useCanOnRecord();
   const change = useChangeLeadStatus();
   const [dialog, setDialog] = useState<'unqualified' | 'nurture' | null>(null);
   const [reasonId, setReasonId] = useState<string | undefined>(undefined);
@@ -31,7 +31,7 @@ export function StatusControl({ lead, onConvert }: { lead: StatusLead; onConvert
 
   const pill = <StatusPill kind="lead" value={lead.status} label={t(STATUS_LABEL[lead.status])} />;
   const moves = LEAD_TRANSITIONS[lead.status];
-  if (!can('lead.write') || moves.length === 0) return pill;
+  if (!canOnRecord('lead.write', lead) || moves.length === 0) return pill;
 
   const bant = isBantComplete(lead);
   const pick = (to: LeadStatus) => {

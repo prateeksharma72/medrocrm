@@ -1,0 +1,92 @@
+/*
+ * Surfaces. Flat, white and hairline-bordered: depth comes from spacing and a
+ * single border, not blur or shadow. The one shadowed surface is `floating`,
+ * because a menu or dialog genuinely sits above the page.
+ */
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    background: var(--color-bg-canvas);
+  }
+
+  svg[class*='lucide'] {
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  * {
+    scrollbar-width: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--color-border-strong);
+    border: 2px solid transparent;
+    background-clip: content-box;
+    border-radius: var(--radius-full);
+  }
+}
+
+@layer components {
+  /* A strip or panel on the page: filter bars, section containers. */
+  .panel {
+    background: var(--color-bg-surface);
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--radius-lg);
+  }
+
+  /* A card: kanban cards, stat cards, record sections. */
+  .card {
+    background: var(--color-bg-surface);
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--radius-lg);
+  }
+
+  /* Menus, popovers, dialogs, toasts, the command palette. */
+  .floating {
+    background: var(--color-bg-surface);
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+  }
+
+  /* Chips and inputs that sit on a card. */
+  .surface-flat {
+    background: var(--color-bg-surface);
+    border: 1px solid var(--color-border-default);
+  }
+
+  .scrim {
+    background: var(--color-bg-overlay);
+  }
+
+  /* Sticky headers over scrolling content must hide what passes under them. */
+  .sticky-surface {
+    background: var(--color-bg-surface);
+  }
+
+  .edge-fade-x {
+    mask-image: linear-gradient(to right, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+  }
+}
+
+@layer components {
+  /* Diagonal hatching for secondary bars in charts. */
+  .hatch {
+    background-image: repeating-linear-gradient(135deg, var(--color-border-strong) 0 1px, transparent 1px 5px);
+  }
+}
