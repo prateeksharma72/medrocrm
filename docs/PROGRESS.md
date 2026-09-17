@@ -710,25 +710,32 @@ consumer group received the events and did nothing. Handlers added, with a test.
 ## Known gaps
 
 - **FR-12.1 is proven at 50k leads, not the 1M records its criterion names.**
-- **Lead typeahead cannot use `idx_lead_search` under RLS (measured 2026-09-17).**
-  `EXPLAIN (ANALYZE, BUFFERS)` of the real exact-pass statement as `crm_app`:
-  Seq Scan on `lead`, 49,000 rows removed by filter, `shared hit=2000`,
-  ≈49 ms. The same statement with RLS bypassed: Bitmap Index Scan on
-  `idx_lead_search`, ≈8 ms. Cause: `@@` is `ts_match_vq`, which is not
-  `LEAKPROOF`, and `lead` has `FORCE ROW LEVEL SECURITY`; Postgres will not use
-  a non-leakproof operator as an index condition beneath a row-security qual.
-  Not the ACL predicate (the manager's scope compiles to `true`), not the email
-  OR (its parameter is null and folds away), and the trigram fallback is not
-  reached (the exact pass fills the limit). The older plan test passed only
-  because it ran as superuser; `test/search.integration.test.ts` now pins the
-  RLS plan so a fix flips it. Timings on this machine, idle: p50 80 ms / p95
-  120 ms first run, p50 81 ms / p95 106 ms warm — inside the 500 ms budget. The
-  1.27 s p95 seen earlier was the full integration suite and Playwright running
-  concurrently (all buffers were cache hits, so not I/O). The scan grows
-  linearly, so at 1M leads it will not hold: the fix is either `ALTER FUNCTION
-  ts_match_vq LEAKPROOF` (needs superuser, unavailable on managed Postgres) or a
-  `SECURITY DEFINER` id-lookup owned by a dedicated `BYPASSRLS` role that
-  filters on `app.tenant_id` itself — a security decision, not taken here.
+- **Search under RLS: fixed with `crm_search` definer functions (2026-09-17).**
+  `@@` is `ts_match_vq`, not `LEAKPROOF`, and `lead` has `FORCE ROW LEVEL
+  SECURITY`, so as `crm_app` the GIN index could never serve a token match —
+  every typeahead was a seq scan (~49 ms at 50k, 49,000 rows filtered, linear
+  in table size). `V202609171500__search_definer_functions.sql` adds
+  `search_{lead,contact,account,opportunity,note}_ids(query, lim)`, owned by
+  `crm_search` (NOLOGIN, BYPASSRLS, SELECT on the five searchable tables only).
+  Each reads the tenant from `app.tenant_id`, raises without it, and returns
+  ids + rank; `SearchService` joins them back as `crm_app` under RLS and the
+  record ACL. A reader with `all` scope asks for `limit` candidates; a narrower
+  reader asks for 1,000, because the function ranks the whole tenant before
+  the ACL is applied — a rep whose own matches all rank below the top 1,000 in
+  the tenant would miss them (the known trade-off).
+  Plan of the function body as `crm_search`, 50k: Bitmap Index Scan on
+  `idx_lead_search`, 11 ms. Timings, 30 typeahead queries, idle machine:
+  | Leads | p50 | p95 | max | lead body plan |
+  |---|---|---|---|---|
+  | 50k, before (seq scan) | 81 ms | 106 ms | 110 ms | Seq Scan, 49 ms |
+  | 50k, after | 30 ms | 34 ms | 35 ms | Bitmap Index Scan, 11 ms |
+  | 300k, after (run once, `SEARCH_PERF_ROWS=300000`) | 58 ms | 82 ms | 97 ms | Bitmap Index Scan, 37 ms |
+  Tests: the pinned plan test now asserts the index scan inside the function;
+  a cross-tenant test proves a term existing only in tenant B returns nothing
+  with tenant A in scope (directly and through the service) while tenant B
+  finds it; a function called with no tenant raises. The trigram fallback
+  (`%`) is unchanged and still scans — it only runs when the exact pass comes
+  back short.
 - **Import throughput is ~60 ms/row** (~17 rows/s). A 50,000-row file takes
   about 50 minutes. Correct and resumable, but a batched create path in `lead`
   is the fix if large imports are routine.

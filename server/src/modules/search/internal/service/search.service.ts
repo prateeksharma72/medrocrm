@@ -84,6 +84,17 @@ export class SearchService {
     };
     const canReadNotes = this.scopeFor(principal, 'activity.read') !== null;
 
+    /**
+     * How many candidate ids to ask a search_*_ids function for. It ranks the
+     * whole tenant, and the record ACL is applied afterwards as crm_app — so a
+     * reader who sees everything needs exactly `limit`, and anyone narrower
+     * needs a window wide enough that their own rows are still in it.
+     */
+    const windowFor = (type: SearchType): number => {
+      const scope = type === 'note' ? null : scopes[type];
+      return scope && !scope.ownerOnly && !scope.team ? limit : CANDIDATE_WINDOW;
+    };
+
     return this.db.read('search.global', async ({ client }) => {
       const result: SearchResult = {};
       const run = async (type: SearchType, sql: string, params: unknown[]) => {
@@ -106,7 +117,7 @@ export class SearchService {
         exact: (p: unknown[]) => string,
         fuzzy: (p: unknown[]) => string,
       ) => {
-        const exactParams: unknown[] = [tsquery, email, limit];
+        const exactParams: unknown[] = [tsquery, email, limit, windowFor(type)];
         const found = (await client.query<SearchHit>(exact(exactParams), exactParams)).rows;
         let hits = found;
         if (found.length < limit) {
@@ -130,14 +141,15 @@ export class SearchService {
               AND l.deleted_at IS NULL AND l.merged_into_id IS NULL`;
         await twoPhase(
           'lead',
-          (p) => `${select}
-              AND (l.search_vector @@ to_tsquery('simple', $1)
+          (p) => `WITH hits AS MATERIALIZED (SELECT h.id, h.rank FROM search_lead_ids($1, $4) h)
+            ${select.replace('FROM lead l', 'FROM lead l LEFT JOIN hits ON hits.id = l.id')}
+              AND (l.id = ANY(ARRAY(SELECT id FROM hits))
                    OR ($2::citext IS NOT NULL AND l.id IN (
                          SELECT e.lead_id FROM lead_email e
                           WHERE e.tenant_id = current_setting('app.tenant_id')::uuid
                             AND e.email = $2::citext)))
               AND ${acl(p, scope, 'l.owner_id', 'l.owner_team_id')}
-            ORDER BY ts_rank(l.search_vector, to_tsquery('simple', $1)) DESC, l.created_at DESC
+            ORDER BY coalesce(hits.rank, 0) DESC, l.created_at DESC
             LIMIT $3`,
           (p) => `${select}
               AND (l.company % $1 OR ${LEAD_NAME} % $1)
@@ -158,14 +170,15 @@ export class SearchService {
               AND c.deleted_at IS NULL`;
         await twoPhase(
           'contact',
-          (p) => `${select}
-              AND (c.search_vector @@ to_tsquery('simple', $1)
+          (p) => `WITH hits AS MATERIALIZED (SELECT h.id, h.rank FROM search_contact_ids($1, $4) h)
+            ${select.replace('FROM contact c', 'FROM contact c LEFT JOIN hits ON hits.id = c.id')}
+              AND (c.id = ANY(ARRAY(SELECT id FROM hits))
                    OR ($2::citext IS NOT NULL AND c.id IN (
                          SELECT e.contact_id FROM contact_email e
                           WHERE e.tenant_id = current_setting('app.tenant_id')::uuid
                             AND e.email = $2::citext)))
               AND ${acl(p, scope, 'c.owner_id', 'c.owner_team_id')}
-            ORDER BY ts_rank(c.search_vector, to_tsquery('simple', $1)) DESC, c.created_at DESC
+            ORDER BY coalesce(hits.rank, 0) DESC, c.created_at DESC
             LIMIT $3`,
           (p) => `${select}
               AND ${CONTACT_NAME} % $1
@@ -185,11 +198,11 @@ export class SearchService {
         await twoPhase(
           'account',
           // $2 (the email) is unused here; accounts have domains, not addresses.
-          (p) => `${select}
-              AND a.search_vector @@ to_tsquery('simple', $1)
+          (p) => `WITH hits AS MATERIALIZED (SELECT h.id, h.rank FROM search_account_ids($1, $4) h)
+            ${select.replace('FROM account a', 'FROM account a JOIN hits ON hits.id = a.id')}
               AND ($2::text IS NULL OR true)
               AND ${accountAcl(p, scope, 'a')}
-            ORDER BY ts_rank(a.search_vector, to_tsquery('simple', $1)) DESC, a.created_at DESC
+            ORDER BY hits.rank DESC, a.created_at DESC
             LIMIT $3`,
           (p) => `${select}
               AND a.name % $1
@@ -210,11 +223,11 @@ export class SearchService {
               AND o.deleted_at IS NULL`;
         await twoPhase(
           'opportunity',
-          (p) => `${select}
-              AND o.search_vector @@ to_tsquery('simple', $1)
+          (p) => `WITH hits AS MATERIALIZED (SELECT h.id, h.rank FROM search_opportunity_ids($1, $4) h)
+            ${select.replace('FROM opportunity o', 'FROM opportunity o JOIN hits ON hits.id = o.id')}
               AND ($2::text IS NULL OR true)
               AND ${acl(p, scope, 'o.owner_id', 'o.owner_team_id')}
-            ORDER BY ts_rank(o.search_vector, to_tsquery('simple', $1)) DESC, o.created_at DESC
+            ORDER BY hits.rank DESC, o.created_at DESC
             LIMIT $3`,
           (p) => `${select}
               AND o.name % $1
@@ -226,7 +239,7 @@ export class SearchService {
       }
 
       if (types.has('note') && canReadNotes) {
-        const p: unknown[] = [tsquery, limit];
+        const p: unknown[] = [tsquery, limit, windowFor('note')];
         const parent = (type: ParentType, table: string, owner: string, team: string) => {
           const scope = scopes[type];
           if (!scope) return 'false';
@@ -239,19 +252,20 @@ export class SearchService {
 
         await run(
           'note',
-          `SELECT n.id,
+          `WITH hits AS MATERIALIZED (SELECT h.id, h.rank FROM search_note_ids($1, $3) h)
+           SELECT n.id,
                   left(trim(regexp_replace(regexp_replace(n.body_html, '<[^>]+>', ' ', 'g'), '\\s+', ' ', 'g')), 120) AS title,
                   NULL AS subtitle,
                   n.related_type::text AS "relatedType", n.related_id AS "relatedId"
-             FROM note n, to_tsquery('simple', $1) query
+             FROM note n
+             JOIN hits ON hits.id = n.id
             WHERE n.tenant_id = current_setting('app.tenant_id')::uuid
               AND n.deleted_at IS NULL
-              AND n.search_vector @@ query
               AND (${parent('lead', 'lead', 'owner_id', 'owner_team_id')}
                    OR ${parent('contact', 'contact', 'owner_id', 'owner_team_id')}
                    OR ${parent('account', 'account', 'owner_id', 'owner_team_id')}
                    OR ${parent('opportunity', 'opportunity', 'owner_id', 'owner_team_id')})
-            ORDER BY ts_rank(n.search_vector, query) DESC, n.created_at DESC
+            ORDER BY hits.rank DESC, n.created_at DESC
             LIMIT $2`,
           p,
         );
@@ -275,6 +289,9 @@ export class SearchService {
     }
   }
 }
+
+/** Candidates fetched for a reader whose ACL is narrower than the tenant. */
+const CANDIDATE_WINDOW = 1000;
 
 function bind(params: unknown[], value: unknown): string {
   params.push(value);

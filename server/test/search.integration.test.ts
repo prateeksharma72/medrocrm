@@ -9,6 +9,7 @@ import { SearchService, toPrefixQuery } from '../src/modules/search/internal/ser
 import { searchQuerySchema } from '../src/modules/search/internal/http/search.controller.js';
 import { asSuperuser, asUser, ROLE, seedTeam, seedUser } from './support/identity-fixture.js';
 import { PIPELINE, SEEDED_TENANT, STAGE } from './support/account-fixture.js';
+import { removeTenant, seedSecondTenant } from './support/second-tenant.js';
 
 /**
  * FR-12.1 — global search across leads, contacts, accounts, opportunities and
@@ -204,7 +205,8 @@ describe.runIf(inject('containersAvailable'))('search: performance at 50k leads'
   let search: SearchService;
   let manager: Uuid;
   let principal: SecurityPrincipal;
-  const ROWS = 50_000;
+  // SEARCH_PERF_ROWS lets the same test be run once at a larger size (PROGRESS.md records 300k).
+  const ROWS = Number(process.env.SEARCH_PERF_ROWS ?? 50_000);
   const WORDS = ['alder', 'birch', 'cedar', 'delta', 'ember', 'fjord', 'grove', 'haven', 'iris', 'juniper'];
 
   beforeAll(async () => {
@@ -251,24 +253,19 @@ describe.runIf(inject('containersAvailable'))('search: performance at 50k leads'
   });
 
   /**
-   * NFR-01 known gap, measured rather than assumed. The typeahead's exact pass
-   * runs under RLS as crm_app. `@@` is implemented by ts_match_vq, which is not
-   * LEAKPROOF, and Postgres will not use a non-leakproof operator as an index
-   * condition beneath a row-security qual — so idx_lead_search is skipped and
-   * the lead table is scanned (≈50–90 ms at 50k here, versus ≈10 ms for the
-   * same statement with RLS bypassed). The test above passes because it runs
-   * as superuser. This one pins the real behaviour so the day it is fixed
-   * (LEAKPROOF wrapper or a definer function) it fails and gets flipped.
+   * NFR-01: `@@` (ts_match_vq) is not LEAKPROOF, so under RLS as crm_app it can
+   * never be an index condition. search_lead_ids runs as crm_search (BYPASSRLS)
+   * and filters the tenant itself; its body must be served by idx_lead_search.
+   * The body is EXPLAINed as crm_search with the tenant set — the same role,
+   * setting and statement the function executes.
    */
-  it('NFR-01: under RLS the real lead typeahead statement cannot use idx_lead_search (ts_match_vq is not LEAKPROOF)', async () => {
+  it('NFR-01: search_lead_ids is served by a Bitmap Index Scan on idx_lead_search, and the app statement goes through it', async () => {
     const pg = await import('pg');
-    const captured: Array<{ text: string; values: unknown[] }> = [];
+    const captured: string[] = [];
     const original = pg.default.Client.prototype.query;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (pg.default.Client.prototype as any).query = function (this: unknown, text: unknown, values?: unknown) {
-      if (typeof text === 'string' && /FROM lead l/.test(text) && text.includes('to_tsquery')) {
-        captured.push({ text, values: (values as unknown[]) ?? [] });
-      }
+      if (typeof text === 'string' && /FROM lead l/.test(text)) captured.push(text);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return (original as any).call(this, text, values);
     };
@@ -278,32 +275,87 @@ describe.runIf(inject('containersAvailable'))('search: performance at 50k leads'
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (pg.default.Client.prototype as any).query = original;
     }
-    const statement = captured[0]!;
-    const explain = `EXPLAIN (ANALYZE, BUFFERS) ${statement.text}`;
+    expect(captured[0]).toContain('search_lead_ids($1, $4)');
+    expect(captured[0]).not.toContain('@@');
 
-    const db = new TenantDb(pool);
-    const underRls = await asUser(manager, () =>
-      db.read('nfr01.plan', async ({ client }) =>
-        (await client.query<{ 'QUERY PLAN': string }>(explain, statement.values)).rows.map((row) => row['QUERY PLAN']).join('\n'),
-      ),
-    );
-    const bypassed = await asSuperuser(async (client) => {
+    const plan = await asSuperuser(async (client) => {
       await client.query('BEGIN');
       await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [SEEDED_TENANT]);
-      const rows = (await client.query<{ 'QUERY PLAN': string }>(explain, statement.values)).rows;
-      const leak = await client.query<{ proleakproof: boolean }>(
-        `SELECT p.proleakproof FROM pg_operator o JOIN pg_proc p ON p.oid = o.oprcode
-          WHERE o.oprname = '@@' AND o.oprleft = 'tsvector'::regtype AND o.oprright = 'tsquery'::regtype`,
-      );
+      await client.query('SET LOCAL ROLE crm_search');
+      const rows = (
+        await client.query<{ 'QUERY PLAN': string }>(
+          `EXPLAIN (ANALYZE, BUFFERS)
+           SELECT l.id, ts_rank(l.search_vector, q)
+             FROM public.lead l, to_tsquery('simple', $1) q
+            WHERE l.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+              AND l.deleted_at IS NULL
+              AND l.merged_into_id IS NULL
+              AND l.search_vector @@ q
+            ORDER BY 2 DESC, l.created_at DESC
+            LIMIT $2`,
+          ['cedar:* & hav:*', 5],
+        )
+      ).rows;
       await client.query('ROLLBACK');
-      return { plan: rows.map((row) => row['QUERY PLAN']).join('\n'), leakproof: leak.rows[0]!.proleakproof };
+      return rows.map((row) => row['QUERY PLAN']).join('\n');
     });
+    console.log(`\n--- search_lead_ids body, as crm_search ---\n${plan}`);
 
-    console.log(`\n--- lead typeahead, crm_app under RLS ---\n${underRls}\n\n--- same statement, RLS bypassed ---\n${bypassed.plan}`);
+    expect(plan).toMatch(/Bitmap Index Scan on idx_lead_search/);
+    expect(plan).not.toMatch(/Seq Scan on lead/);
+  });
 
-    expect(bypassed.leakproof).toBe(false);
-    expect(bypassed.plan).toContain('idx_lead_search');
-    expect(underRls).not.toContain('idx_lead_search');
+  it('FR-12.1 / ADR-05: with tenant A in scope, a term that exists only in tenant B returns nothing', async () => {
+    const other = await seedSecondTenant();
+    const term = `zephyrquill${newId().slice(-8).replace(/-/g, '')}`;
+    try {
+      await asSuperuser((client) =>
+        client.query(
+          `INSERT INTO lead (id, tenant_id, owner_id, company, source_id, business_line, status, created_at, updated_at)
+           SELECT $1, $2, $3, $4, s.id, 'services', 'new', now(), now()
+             FROM lead_source s WHERE s.tenant_id = $2 LIMIT 1`,
+          [newId(), other.tenantId, other.userId, `${term} Holdings`],
+        ),
+      );
+      const inserted = await asSuperuser((client) =>
+        client.query(`SELECT count(*)::int AS n FROM lead WHERE tenant_id = $1 AND company = $2`, [other.tenantId, `${term} Holdings`]),
+      );
+      expect(inserted.rows[0]!.n).toBe(1);
+
+      const db = new TenantDb(pool);
+      // Straight at the function, as crm_app, tenant A in scope.
+      const direct = await asUser(manager, () =>
+        db.read('search.crossTenant', async ({ client }) =>
+          (await client.query(`SELECT id FROM search_lead_ids($1, 50)`, [`${term}:*`])).rows,
+        ),
+      );
+      expect(direct).toEqual([]);
+
+      // And through the service.
+      const result = await asUser(manager, () => search.search(principal, term));
+      expect(result.lead ?? []).toEqual([]);
+
+      // The row is findable — just not from here.
+      const fromB = await asSuperuser(async (client) => {
+        await client.query('BEGIN');
+        await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [other.tenantId]);
+        const rows = (await client.query(`SELECT id FROM search_lead_ids($1, 50)`, [`${term}:*`])).rows;
+        await client.query('ROLLBACK');
+        return rows;
+      });
+      expect(fromB).toHaveLength(1);
+    } finally {
+      await removeTenant(other.tenantId);
+    }
+  });
+
+  it('FR-12.1 / ADR-05: a search function called with no tenant in scope refuses to run', async () => {
+    const client = await pool.connect();
+    try {
+      await expect(client.query(`SELECT id FROM search_lead_ids('cedar:*', 5)`)).rejects.toThrow(/without app.tenant_id/);
+    } finally {
+      client.release();
+    }
   });
 
   it('FR-12.1: p95 under 500 ms across 30 typeahead queries', async () => {

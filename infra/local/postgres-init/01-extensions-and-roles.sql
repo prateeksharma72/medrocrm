@@ -25,6 +25,16 @@ CREATE ROLE crm_app     LOGIN PASSWORD 'crm_app';
 CREATE ROLE crm_relay   LOGIN PASSWORD 'crm_relay' BYPASSRLS;
 GRANT USAGE ON SCHEMA public TO crm_relay;
 
+-- crm_search owns the search_*_ids SECURITY DEFINER functions (FR-12.1). It
+-- needs BYPASSRLS so the GIN index can serve `@@` (ts_match_vq is not
+-- LEAKPROOF), and nothing else: NOLOGIN, SELECT on the searchable tables only
+-- (granted by the migration), and each function filters on app.tenant_id
+-- itself. crm_migrate is a member only so the migration can hand it ownership;
+-- CREATE on the schema is what Postgres requires of a new function owner.
+CREATE ROLE crm_search NOLOGIN BYPASSRLS;
+GRANT USAGE, CREATE ON SCHEMA public TO crm_search;
+GRANT crm_search TO crm_migrate;
+
 GRANT ALL ON SCHEMA public TO crm_migrate;
 GRANT USAGE ON SCHEMA public TO crm_app;
 

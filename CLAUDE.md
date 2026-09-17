@@ -179,6 +179,8 @@ drizzle-kit emits a first draft; partitioning, RLS policies, partial and GIN ind
 
 `crm_relay` carries `BYPASSRLS` and may only ever hold grants on `outbox`. Widening it to any other table turns a bounded exception into a tenancy bypass — give the work to `crm_app` instead.
 
+`crm_search` carries `BYPASSRLS` so full-text search can use its GIN indexes (`@@` is not LEAKPROOF). It may only own `search_*_ids` functions and hold SELECT on the searchable tables (`lead`, `contact`, `account`, `opportunity`, `note`). Each function reads the tenant from `app.tenant_id` and raises without it — never add a tenant parameter — and returns ids only; the caller joins them back under RLS and the record ACL.
+
 ## Frontend rules
 
 - `packages/design-system` is the only place colours and spacing are defined. A raw hex or px value in feature code is a lint error.

@@ -107,6 +107,11 @@ async function bootstrapRoles(superuserUrl: string): Promise<void> {
       `CREATE ROLE crm_relay LOGIN PASSWORD 'crm_relay' BYPASSRLS`,
     );
     await client.query('GRANT USAGE ON SCHEMA public TO crm_relay');
+    // The search functions' owner (FR-12.1): BYPASSRLS so `@@` can use its GIN
+    // index; the migration grants it SELECT on the searchable tables only.
+    await client.query('CREATE ROLE crm_search NOLOGIN BYPASSRLS');
+    await client.query('GRANT USAGE, CREATE ON SCHEMA public TO crm_search');
+    await client.query('GRANT crm_search TO crm_migrate');
     await client.query('GRANT ALL ON SCHEMA public TO crm_migrate');
     await client.query('GRANT USAGE ON SCHEMA public TO crm_app');
     // CREATE on the database, not just the schema: pg_trgm, citext and
