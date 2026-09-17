@@ -250,6 +250,62 @@ describe.runIf(inject('containersAvailable'))('search: performance at 50k leads'
     expect(plan).not.toMatch(/Seq Scan on lead/);
   });
 
+  /**
+   * NFR-01 known gap, measured rather than assumed. The typeahead's exact pass
+   * runs under RLS as crm_app. `@@` is implemented by ts_match_vq, which is not
+   * LEAKPROOF, and Postgres will not use a non-leakproof operator as an index
+   * condition beneath a row-security qual — so idx_lead_search is skipped and
+   * the lead table is scanned (≈50–90 ms at 50k here, versus ≈10 ms for the
+   * same statement with RLS bypassed). The test above passes because it runs
+   * as superuser. This one pins the real behaviour so the day it is fixed
+   * (LEAKPROOF wrapper or a definer function) it fails and gets flipped.
+   */
+  it('NFR-01: under RLS the real lead typeahead statement cannot use idx_lead_search (ts_match_vq is not LEAKPROOF)', async () => {
+    const pg = await import('pg');
+    const captured: Array<{ text: string; values: unknown[] }> = [];
+    const original = pg.default.Client.prototype.query;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (pg.default.Client.prototype as any).query = function (this: unknown, text: unknown, values?: unknown) {
+      if (typeof text === 'string' && /FROM lead l/.test(text) && text.includes('to_tsquery')) {
+        captured.push({ text, values: (values as unknown[]) ?? [] });
+      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (original as any).call(this, text, values);
+    };
+    try {
+      await asUser(manager, () => search.search(principal, 'cedar hav'));
+    } finally {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (pg.default.Client.prototype as any).query = original;
+    }
+    const statement = captured[0]!;
+    const explain = `EXPLAIN (ANALYZE, BUFFERS) ${statement.text}`;
+
+    const db = new TenantDb(pool);
+    const underRls = await asUser(manager, () =>
+      db.read('nfr01.plan', async ({ client }) =>
+        (await client.query<{ 'QUERY PLAN': string }>(explain, statement.values)).rows.map((row) => row['QUERY PLAN']).join('\n'),
+      ),
+    );
+    const bypassed = await asSuperuser(async (client) => {
+      await client.query('BEGIN');
+      await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [SEEDED_TENANT]);
+      const rows = (await client.query<{ 'QUERY PLAN': string }>(explain, statement.values)).rows;
+      const leak = await client.query<{ proleakproof: boolean }>(
+        `SELECT p.proleakproof FROM pg_operator o JOIN pg_proc p ON p.oid = o.oprcode
+          WHERE o.oprname = '@@' AND o.oprleft = 'tsvector'::regtype AND o.oprright = 'tsquery'::regtype`,
+      );
+      await client.query('ROLLBACK');
+      return { plan: rows.map((row) => row['QUERY PLAN']).join('\n'), leakproof: leak.rows[0]!.proleakproof };
+    });
+
+    console.log(`\n--- lead typeahead, crm_app under RLS ---\n${underRls}\n\n--- same statement, RLS bypassed ---\n${bypassed.plan}`);
+
+    expect(bypassed.leakproof).toBe(false);
+    expect(bypassed.plan).toContain('idx_lead_search');
+    expect(underRls).not.toContain('idx_lead_search');
+  });
+
   it('FR-12.1: p95 under 500 ms across 30 typeahead queries', async () => {
     const timings: number[] = [];
     for (let i = 0; i < 30; i += 1) {
@@ -260,6 +316,7 @@ describe.runIf(inject('containersAvailable'))('search: performance at 50k leads'
     }
     timings.sort((a, b) => a - b);
     const p95 = timings[Math.ceil(timings.length * 0.95) - 1]!;
+    console.log(`FR-12.1 typeahead timings: p50 ${timings[14]!.toFixed(0)} ms, p95 ${p95.toFixed(0)} ms, max ${timings[29]!.toFixed(0)} ms`);
     expect(p95, `p95 ${p95.toFixed(0)} ms`).toBeLessThan(500);
   });
 });
