@@ -4,10 +4,23 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Zod schemas and domain-event contracts shared by server and web. One definition of a payload, validated on both sides.",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "main": "./src/index.ts",
   "types": "./src/index.ts",
-  "scripts": { "lint": "eslint src", "typecheck": "tsc --noEmit", "test": "vitest run" },
-  "dependencies": { "zod": "^3.25.76" },
-  "devDependencies": { "typescript": "^5.9.2", "vitest": "^3.2.4" }
+  "scripts": {
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "eslint": "9.24.0",
+    "typescript": "^5.9.2",
+    "typescript-eslint": "8.29.1",
+    "vitest": "^3.2.4"
+  }
 }
