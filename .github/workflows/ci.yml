@@ -1,0 +1,156 @@
+# CI: lint → typecheck → unit → integration → web build → Playwright.
+#
+# Each stage needs the previous one, so a red check names the first thing that
+# broke. Integration runs against Postgres 16 and Redis 7 service containers
+# (server/test/support/containers.ts takes their URLs). Playwright needs the
+# whole local stack — MinIO with its bucket, MailHog, the roles bootstrap — so
+# it starts the repo's own docker-compose.yml rather than re-describing it.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22'
+  CI: 'true'
+
+jobs:
+  lint:
+    name: Lint (incl. module boundaries)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+
+  typecheck:
+    name: Typecheck
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+
+  unit:
+    name: Unit tests
+    needs: typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @medro/server test:unit
+      - run: pnpm --filter @medro/design-system test -- --testTimeout=60000
+
+  integration:
+    name: Integration tests
+    needs: unit
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: medro_crm
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_POSTGRES_SUPERUSER_URL: postgres://postgres:postgres@localhost:5432/medro_crm
+      TEST_REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Chromium for the quote PDF renderer
+        run: pnpm --filter @medro/server exec playwright-core install --with-deps chromium
+      - run: pnpm --filter @medro/server test:integration
+
+  build:
+    name: Web build
+    needs: integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @medro/web build
+
+  e2e:
+    name: Playwright
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      MEDRO_PG_PORT: '55432'
+      DEMO_SUPERUSER_URL: postgres://postgres:postgres@localhost:55432/medro_crm
+      DATABASE_URL: postgres://crm_app:crm_app@localhost:55432/medro_crm
+      DATABASE_MIGRATE_URL: postgres://crm_migrate:crm_migrate@localhost:55432/medro_crm
+      DATABASE_RELAY_URL: postgres://crm_relay:crm_relay@localhost:55432/medro_crm
+      REDIS_URL: redis://localhost:6379
+      DEFAULT_TENANT_ID: 01900000-0000-7000-8000-000000000001
+      JWT_SECRET: ci-only-insecure-secret-change-me-please-32b
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start Postgres, Redis, MinIO, MailHog
+        run: docker compose up -d --wait postgres redis minio mailhog && docker compose up minio-init
+      - run: pnpm --filter @medro/server db:migrate
+      - name: Seed the demo tenant
+        working-directory: server
+        run: pnpm exec tsx scripts/seed-demo.ts
+      - name: Browsers
+        run: |
+          pnpm --filter @medro/web exec playwright install --with-deps chromium
+          pnpm --filter @medro/server exec playwright-core install chromium
+      - run: pnpm --filter @medro/web test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report
+            web/test-results
+          retention-days: 7

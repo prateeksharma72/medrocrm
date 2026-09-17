@@ -20,6 +20,24 @@ let postgres: StartedPostgreSqlContainer | undefined;
 let redis: StartedRedisContainer | undefined;
 
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
+  // CI runs Postgres and Redis as service containers and hands their URLs in.
+  // Same bootstrap and migrations as the Testcontainers path — only who
+  // started the database differs. The database must be empty.
+  const externalPostgres = process.env.TEST_POSTGRES_SUPERUSER_URL;
+  const externalRedis = process.env.TEST_REDIS_URL;
+  if (externalPostgres && externalRedis) {
+    await bootstrapRoles(externalPostgres);
+    const migrateUrl = withCredentials(externalPostgres, 'crm_migrate', 'crm_migrate');
+    await migrate(migrateUrl);
+    project.provide('containersAvailable', true);
+    project.provide('databaseUrl', withCredentials(externalPostgres, 'crm_app', 'crm_app'));
+    project.provide('migrateUrl', migrateUrl);
+    project.provide('superuserUrl', externalPostgres);
+    project.provide('relayUrl', withCredentials(externalPostgres, 'crm_relay', 'crm_relay'));
+    project.provide('redisUrl', externalRedis);
+    return async () => undefined;
+  }
+
   if (!(await dockerAvailable())) {
     // On a developer machine with no Docker, skip loudly but do not fail the
     // run — the unit suite still gives useful signal.
