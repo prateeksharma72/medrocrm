@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { ValidationError } from '../src/shared-kernel/errors/problem.js';
 import { newId, type Uuid } from '../src/shared-kernel/ids/uuidv7.js';
+import { DomainEventType } from '@medro/shared';
 import { asSuperuser, asUser, ROLE, seedUser } from './support/identity-fixture.js';
 import {
   ASSIGNMENT_RULE,
@@ -196,6 +197,92 @@ describe.runIf(inject('containersAvailable'))('lead: assignment, SLA, scoring', 
 
     expect(outcome.ownerId).toBe(csm);
     expect(outcome.ruleId).toBe(ASSIGNMENT_RULE.trialToCsm);
+  });
+
+  describe('FR-02.7 catch-all rule (no reps, no team)', () => {
+    const TENANT = '01900000-0000-7000-8000-000000000001';
+    let openSource: string;
+    let cappedSource: string;
+    let manager: Uuid;
+
+    /** A rule with no targets and no team, matched only by its own source. */
+    async function catchAll(key: string, cap: number | null): Promise<string> {
+      const sourceId = newId();
+      await asSuperuser(async (client) => {
+        await client.query(
+          `INSERT INTO lead_source (id, tenant_id, parent_id, key, name) VALUES ($1, $2, $3, $4, $4)`,
+          [sourceId, TENANT, SOURCE.inbound, key],
+        );
+        await client.query(
+          `INSERT INTO assignment_rule (id, tenant_id, name, position, source_id, strategy, open_lead_cap, created_at, updated_at)
+           VALUES ($1, $2, $3, 0, $4, 'round_robin', $5, now(), now())`,
+          [newId(), TENANT, key, sourceId, cap],
+        );
+      });
+      return sourceId;
+    }
+
+    async function roleOf(userId: string | null): Promise<string | null> {
+      if (!userId) return null;
+      const rows = await asSuperuser((client) =>
+        client.query<{ key: string }>('SELECT r.key FROM app_user u JOIN role r ON r.id = u.role_id WHERE u.id = $1', [userId]),
+      );
+      return rows.rows[0]?.key ?? null;
+    }
+
+    beforeAll(async () => {
+      manager = await seedUser({ email: 'rr.manager@medro.test', roleId: ROLE.salesManager });
+      openSource = await catchAll('rr_catch_all', null);
+      cappedSource = await catchAll('rr_catch_all_capped', 0);
+    });
+
+    it('FR-02.7: a lead created by an admin round-robins across sales reps, never to a manager', async () => {
+      const owners: (string | null)[] = [];
+      for (let index = 0; index < 4; index += 1) {
+        const result = await asUser(manager, () => h.leads.create(leadInput({ company: `Catch-all ${index}`, sourceId: openSource })));
+        if (!('leadId' in result)) throw new Error('blocked');
+        owners.push(result.ownerId);
+      }
+
+      for (const owner of owners) expect(await roleOf(owner)).toBe('sales_rep');
+      expect(owners).not.toContain(manager);
+      expect(new Set(owners).size).toBeGreaterThan(1);
+    });
+
+    it('FR-02.7: a sales rep who creates a lead under the catch-all keeps it', async () => {
+      const result = await asUser(repTwo, () => h.leads.create(leadInput({ company: 'Own lead', sourceId: openSource })));
+      if (!('leadId' in result)) throw new Error('blocked');
+      expect(result.ownerId).toBe(repTwo);
+    });
+
+    it('FR-02.7: a CSM who creates a lead under the catch-all does not keep it — a rep does', async () => {
+      const result = await asUser(csm, () => h.leads.create(leadInput({ company: 'CSM entered', sourceId: openSource })));
+      if (!('leadId' in result)) throw new Error('blocked');
+      expect(result.ownerId).not.toBe(csm);
+      expect(await roleOf(result.ownerId)).toBe('sales_rep');
+    });
+
+    it('FR-02.7 / FR-02.8: every rep at cap leaves the lead unassigned, keeps its SLA, and tells the territory managers', async () => {
+      const result = await asUser(manager, () => h.leads.create(leadInput({ company: 'Nobody free', sourceId: cappedSource })));
+      if (!('leadId' in result)) throw new Error('blocked');
+      expect(result.ownerId).toBeNull();
+
+      const outbox = await asSuperuser((client) =>
+        client.query<{ payload: { managerIds: string[]; skippedAtCap: string[] } }>(
+          `SELECT payload FROM outbox WHERE event_type = $1 AND payload->>'leadId' = $2`,
+          [DomainEventType.LeadUnassignedAtCap, result.leadId],
+        ),
+      );
+      expect(outbox.rowCount).toBe(1);
+      expect(outbox.rows[0]!.payload.managerIds).toContain(manager);
+      expect(outbox.rows[0]!.payload.skippedAtCap).toContain(repOne);
+
+      // FR-02.8: the SLA clock does not wait for an owner.
+      const lead = await asSuperuser((client) =>
+        client.query<{ sla_policy_id: string | null }>('SELECT sla_policy_id FROM lead WHERE id = $1', [result.leadId]),
+      );
+      expect(lead.rows[0]!.sla_policy_id).not.toBeNull();
+    });
   });
 
   it('FR-02.7: rules are ordered and the first match wins', async () => {

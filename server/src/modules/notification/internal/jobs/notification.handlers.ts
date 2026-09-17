@@ -21,6 +21,7 @@ export class NotificationEventHandlers {
   handlers(): Record<string, EventHandler> {
     return {
       [DomainEventType.LeadAssigned]: this.onLeadAssigned,
+      [DomainEventType.LeadUnassignedAtCap]: this.onLeadUnassignedAtCap,
       [DomainEventType.SlaBreached]: this.onSlaBreached,
       [DomainEventType.ActivityLogged]: this.onActivityLogged,
       [DomainEventType.TaskCreated]: this.onTaskCreated,
@@ -49,6 +50,30 @@ export class NotificationEventHandlers {
       relatedId: leadId,
       sourceEventId: event.id,
     });
+  };
+
+  /**
+   * FR-02.7: every rep was at their cap, so the lead is unowned. The managers
+   * come on the event — `notification` cannot read identity tables to find them.
+   */
+  private readonly onLeadUnassignedAtCap: EventHandler = async (event, tx) => {
+    const { leadId, company, managerIds } = event.payload as {
+      leadId?: string;
+      company?: string | null;
+      managerIds?: string[];
+    };
+    if (typeof leadId !== 'string' || !Array.isArray(managerIds)) return;
+
+    for (const userId of managerIds) {
+      await this.notifications.createInTransaction(tx, {
+        userId,
+        eventType: 'lead.unassigned',
+        title: `Lead left unassigned — every rep is at their cap: ${company ?? 'unnamed'}`,
+        relatedType: 'lead',
+        relatedId: leadId,
+        sourceEventId: event.id,
+      });
+    }
   };
 
   /**

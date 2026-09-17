@@ -171,6 +171,7 @@ export function buildSubscriptionRegistry(): SubscriptionRegistry {
     group: consumerGroup('notification'),
     eventTypes: [
       DomainEventType.LeadAssigned,
+      DomainEventType.LeadUnassignedAtCap,
       DomainEventType.SlaBreached,
       DomainEventType.LeadConverted,
       DomainEventType.OpportunityClosed,

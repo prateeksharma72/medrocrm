@@ -39,6 +39,12 @@ export const NOTIFICATION_CATALOGUE: readonly NotificationDefinition[] = [
     defaultChannels: ['in_app'],
   },
   {
+    key: 'lead.unassigned',
+    label: 'A lead is left unassigned because every rep is at their cap',
+    urgent: false,
+    defaultChannels: ['in_app'],
+  },
+  {
     key: 'sla.breached',
     label: 'A first-response SLA is breached',
     urgent: true,

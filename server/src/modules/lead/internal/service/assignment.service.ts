@@ -32,7 +32,7 @@ export interface AssignmentCandidate {
   readonly territoryId: string | null;
   readonly sourceId: string;
   readonly subSourceId: string | null;
-  /** Who is creating the lead, when a person is. The simulator and system paths pass nothing. */
+  /** Who is creating the lead, when a person is. Only a sales rep keeps their own lead. */
   readonly createdBy?: string | null;
 }
 
@@ -112,7 +112,7 @@ export class AssignmentService {
       };
     }
 
-    const pool = await this.poolFor(rule, candidate.createdBy ?? null);
+    const { pool, catchAll } = await this.poolFor(rule);
     if (pool.length === 0) {
       return {
         ownerId: null,
@@ -138,6 +138,20 @@ export class AssignmentService {
         ruleId: rule.id,
         ruleName: rule.name,
         reason: 'all_targets_at_cap',
+        skippedAtCap: skipped,
+      };
+    }
+
+    // A rep entering their own lead keeps it when the catch-all would otherwise
+    // hand it to a colleague — provided they are under the cap. The counter is
+    // not advanced: the rotation is for leads nobody has claimed.
+    if (catchAll && candidate.createdBy && eligible.includes(candidate.createdBy)) {
+      return {
+        ownerId: candidate.createdBy as Uuid,
+        ownerTeamId: await this.teamOf(candidate.createdBy),
+        ruleId: rule.id,
+        ruleName: rule.name,
+        reason: 'assigned',
         skippedAtCap: skipped,
       };
     }
@@ -226,7 +240,7 @@ export class AssignmentService {
   }
 
   /** The round-robin pool: explicit targets, or the target team's members. */
-  private async poolFor(rule: RuleRow, createdBy: string | null): Promise<string[]> {
+  private async poolFor(rule: RuleRow): Promise<{ pool: string[]; catchAll: boolean }> {
     const explicit = await this.db.read('assignment.targets', async ({ client }) =>
       client.query<{ user_id: string }>(
         `SELECT t.user_id
@@ -241,7 +255,7 @@ export class AssignmentService {
     );
 
     if (explicit.rows.length > 0) {
-      return explicit.rows.map((row) => row.user_id);
+      return { pool: explicit.rows.map((row) => row.user_id), catchAll: false };
     }
 
     if (rule.target_team_id) {
@@ -254,26 +268,46 @@ export class AssignmentService {
         ),
       );
 
-      return team.rows.map((row) => row.id);
+      return { pool: team.rows.map((row) => row.id), catchAll: false };
     }
 
-    // A rule with neither targets nor a team routes nowhere. The one owner it
-    // can still name is a rep entering their own lead: it lands with them, not
-    // in a queue they may not be able to work. Anyone whose lead.write reaches
-    // every record (admins, imports run by them) leaves it unassigned, as before.
-    if (!createdBy) return [];
-    const creator = await this.db.read('assignment.creator', async ({ client }) =>
+    // A rule with neither targets nor a team — the seeded "everything else,
+    // round robin" rule — rotates across every active sales rep (FR-02.7).
+    // Managers and admins hold lead.write too, but they are not a queue.
+    // Leaving these leads unowned would contradict that rule's intent; the SLA
+    // clock runs either way (FR-02.8), so somebody has to be on the hook.
+    const reps = await this.db.read('assignment.salesReps', async ({ client }) =>
       client.query<{ id: string }>(
         `SELECT u.id
            FROM app_user u
-           JOIN role_permission rp ON rp.role_id = u.role_id
-           JOIN permission p ON p.id = rp.permission_id AND p.key = 'lead.write'
-          WHERE u.id = $1 AND u.status = 'active' AND u.deleted_at IS NULL AND rp.scope <> 'all'`,
-        [createdBy],
+           JOIN role r ON r.id = u.role_id
+          WHERE r.key = 'sales_rep' AND u.status = 'active' AND u.deleted_at IS NULL
+          ORDER BY u.id ASC`,
       ),
     );
 
-    return creator.rows.map((row) => row.id);
+    return { pool: reps.rows.map((row) => row.id), catchAll: true };
+  }
+
+  /**
+   * Who hears about a lead nobody could take: the sales managers covering its
+   * territory, or every active sales manager when it has none (or nobody covers
+   * it). An empty list only in a tenant with no sales managers at all.
+   */
+  async managersFor(territoryId: string | null): Promise<string[]> {
+    const rows = await this.db.read('assignment.managers', async ({ client }) =>
+      client.query<{ id: string; covers: boolean }>(
+        `SELECT u.id,
+                EXISTS (SELECT 1 FROM user_territory ut WHERE ut.user_id = u.id AND ut.territory_id = $1::uuid) AS covers
+           FROM app_user u
+           JOIN role r ON r.id = u.role_id
+          WHERE r.key = 'sales_manager' AND u.status = 'active' AND u.deleted_at IS NULL
+          ORDER BY u.id ASC`,
+        [territoryId],
+      ),
+    );
+    const covering = rows.rows.filter((row) => row.covers).map((row) => row.id);
+    return covering.length > 0 ? covering : rows.rows.map((row) => row.id);
   }
 
   /**

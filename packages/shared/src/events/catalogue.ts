@@ -14,6 +14,8 @@ export const DomainEventType = {
   LeadCreated: 'lead.LeadCreated',
   LeadUpdated: 'lead.LeadUpdated',
   LeadAssigned: 'lead.LeadAssigned',
+  /** Every rep in the pool was at their open-lead cap; the lead is unowned. */
+  LeadUnassignedAtCap: 'lead.LeadUnassignedAtCap',
   LeadScored: 'lead.LeadScored',
   LeadStatusChanged: 'lead.LeadStatusChanged',
   LeadConverted: 'lead.LeadConverted',

@@ -283,6 +283,25 @@ export class LeadService {
         },
       });
 
+      // FR-02.7: nobody could take it. The lead stays unowned (its SLA still
+      // runs) and the managers covering its territory are told, so the queue
+      // does not fill up silently.
+      if (!assignment.ownerId && assignment.reason === 'all_targets_at_cap') {
+        await publish(tx, {
+          type: DomainEventType.LeadUnassignedAtCap,
+          aggregateType: 'lead',
+          aggregateId: leadId,
+          payload: {
+            leadId,
+            company: input.company ?? null,
+            ruleId: assignment.ruleId,
+            territoryId: input.territoryId ?? null,
+            managerIds: await this.assignment.managersFor(input.territoryId ?? null),
+            skippedAtCap: assignment.skippedAtCap,
+          },
+        });
+      }
+
       if (assignment.ownerId) {
         await publish(tx, {
           type: DomainEventType.LeadAssigned,

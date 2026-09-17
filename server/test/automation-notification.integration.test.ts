@@ -432,6 +432,33 @@ describe('automation, notifications and the audit view', () => {
     expect(unreadCount).toBeGreaterThan(0);
   });
 
+  it('FR-02.7 / FR-13.1: a lead no rep could take notifies each manager named on the event', async () => {
+    const leadId = newId();
+    const handler =
+      h.notificationHandlers.handlers()[DomainEventType.LeadUnassignedAtCap]!;
+
+    await asUser(manager, () =>
+      h.db.transaction('test.notify.unassigned', (tx) =>
+        handler(
+          envelope(DomainEventType.LeadUnassignedAtCap, {
+            leadId,
+            company: 'Overflow Co',
+            managerIds: [manager],
+          }),
+          tx,
+        ),
+      ),
+    );
+
+    const rows = await asSuperuser((client) =>
+      client.query<{ user_id: string }>(
+        `SELECT user_id FROM notification WHERE related_id = $1 AND event_type = 'lead.unassigned'`,
+        [leadId],
+      ),
+    );
+    expect(rows.rows.map((row) => row.user_id)).toEqual([manager]);
+  });
+
   it('FR-13.1: a redelivered event does not notify twice', async () => {
     const leadId = newId();
     const handler =
